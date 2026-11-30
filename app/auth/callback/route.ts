@@ -10,5 +10,17 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL("/masuk?error=auth", request.url));
 
+  if (next !== "/reset-password") {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const provider = user.app_metadata.provider === "google" ? "google" : "email";
+      const { error: loginError } = await supabase.from("user_logins").insert({
+        user_id: user.id,
+        provider,
+      });
+      if (loginError) console.error("Failed to record login history");
+    }
+  }
+
   return NextResponse.redirect(new URL(next === "/reset-password" ? next : "/dashboard", request.url));
 }

@@ -111,6 +111,8 @@ Buka browser di **[http://localhost:3000](http://localhost:3000)**.
 
 Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. To enable Google sign-in, configure the Google provider credentials in Supabase and allow `http://localhost:3000/auth/callback` and `https://kembangberseri.vercel.app/auth/callback` as redirect URLs.
 
+Apply [`supabase/migrations/20261201000000_user_logins.sql`](supabase/migrations/20261201000000_user_logins.sql) in the Supabase SQL Editor to create the RLS-protected login history table. It records the user ID, sign-in provider, and timestamp for successful email and Google sign-ins.
+
 Create admin accounts directly in Supabase Auth; admins do not need to register themselves. After confirming the account email, add that email to `admin_users` to grant access to `/admin`. Other signed-in users land on `/dashboard`. Never commit `.env.local`, passwords, or the Supabase secret key.
 
 ---
