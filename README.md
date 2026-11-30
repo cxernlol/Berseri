@@ -115,6 +115,8 @@ Apply [`supabase/migrations/20261201000000_user_logins.sql`](supabase/migrations
 
 Create admin accounts directly in Supabase Auth; admins do not need to register themselves. After confirming the account email, add that email to `admin_users` to grant access to `/admin`. Other signed-in users land on `/dashboard`. Never commit `.env.local`, passwords, or the Supabase secret key.
 
+For a sandbox admin login example, create `admin@kembangberseri.com` under **Supabase Dashboard → Authentication → Users → Add user**, set its password there, and confirm the email. Then add the same email to `public.admin_users` in the SQL Editor. Sign in through `/masuk`; this account will open `/admin`. Set the password privately in Supabase rather than storing it in this repository.
+
 ---
 
 ## 📦 Perintah Script yang Tersedia
