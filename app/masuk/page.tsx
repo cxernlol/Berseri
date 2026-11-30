@@ -70,14 +70,6 @@ export default function LoginPage() {
               <span>Lanjutkan dengan Google</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => showToast("Login Facebook (tampilan saja)", "info")}
-              className="w-full py-2.5 px-4 rounded-xl border border-plum-200 bg-white hover:bg-pastel-pink text-xs font-bold text-plum-900 flex items-center justify-center gap-2.5 transition-colors shadow-2xs"
-            >
-              <span className="text-blue-600 font-bold">f</span>
-              <span>Lanjutkan dengan Facebook</span>
-            </button>
           </div>
 
           {/* Divider */}
