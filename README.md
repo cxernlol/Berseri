@@ -107,6 +107,12 @@ bun dev
 ```
 Buka browser di **[http://localhost:3000](http://localhost:3000)**.
 
+### Supabase Auth
+
+Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. To enable Google sign-in, configure the Google provider credentials in Supabase and allow `http://localhost:3000/auth/callback` and `https://kembangberseri.vercel.app/auth/callback` as redirect URLs.
+
+Create admin accounts directly in Supabase Auth; admins do not need to register themselves. After confirming the account email, add that email to `admin_users` to grant access to `/admin`. Other signed-in users land on `/dashboard`. Never commit `.env.local`, passwords, or the Supabase secret key.
+
 ---
 
 ## 📦 Perintah Script yang Tersedia
