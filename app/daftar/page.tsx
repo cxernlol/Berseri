@@ -26,7 +26,12 @@ export default function RegisterPage() {
     });
     setPending(false);
     if (error) return setError(error.message);
-    if (data.session) {
+    if (data.session && data.user) {
+      const { error: loginError } = await createSupabaseBrowserClient().from("user_logins").insert({
+        user_id: data.user.id,
+        provider: "email",
+      });
+      if (loginError) console.error("Failed to record login history");
       router.replace("/dashboard");
       router.refresh();
     } else {

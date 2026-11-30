@@ -1,13 +1,23 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="min-h-screen bg-pastel-bg" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -19,9 +29,15 @@ export default function LoginPage() {
     setError("");
     setMessage("");
     setPending(true);
-    const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({ email, password });
+    const supabase = createSupabaseBrowserClient();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setPending(false);
     if (error) return setError("Email atau kata sandi tidak valid.");
+    const { error: loginError } = await supabase.from("user_logins").insert({
+      user_id: data.user.id,
+      provider: "email",
+    });
+    if (loginError) console.error("Failed to record login history");
     router.replace("/dashboard");
     router.refresh();
   }
@@ -85,7 +101,11 @@ export default function LoginPage() {
               </div>
               <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Min. 8 karakter" className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600" />
             </div>
-            {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+            {(error || searchParams.get("error") === "auth") && (
+              <p role="alert" className="text-xs text-red-600">
+                {error || "Proses masuk gagal. Periksa pengaturan Google atau coba lagi."}
+              </p>
+            )}
             {message && <p role="status" className="text-xs text-green-700">{message}</p>}
             <button type="submit" disabled={pending} className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-sm transition-all active:scale-98">
               {pending ? "Memproses..." : "Masuk"}
