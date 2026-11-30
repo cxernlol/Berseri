@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default function NotesPage() {
   return (
@@ -15,7 +15,8 @@ export default function NotesPage() {
 
 async function Notes() {
   await connection();
-  const { data, error } = await supabase().from("notes").select("id, title").order("id");
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("notes").select("id, title").order("id");
   if (error) return <p className="text-xs text-red-600">Gagal memuat notes: {error.message}</p>;
 
   return (

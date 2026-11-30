@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { auth0 } from "@/lib/auth0";
-import { supabaseAdmin } from "@/lib/supabase";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isAdminEmail } from "@/lib/auth/roles";
 
 export default function AdminPage() {
   return (
@@ -15,15 +16,13 @@ export default function AdminPage() {
 }
 
 async function AdminPanel() {
-  const session = await auth0.getSession();
-  if (!session) redirect("/auth/login?returnTo=/admin");
+  const auth = await createSupabaseServerClient();
+  const { data: { user } } = await auth.auth.getUser();
+  if (!user) redirect("/masuk?returnTo=/admin");
 
-  const { email, email_verified } = session.user;
-  const db = supabaseAdmin();
-  // Unverified emails could be claimed by anyone, so they never grant admin.
-  const { data: admin } = email_verified
-    ? await db.from("admin_users").select("email").eq("email", email).maybeSingle()
-    : { data: null };
+  const email = user.email ?? "";
+  const db = createSupabaseAdminClient();
+  const admin = user.email_confirmed_at && email ? await isAdminEmail(email) : false;
 
   if (!admin) {
     return <p className="text-sm text-plum-800">Akses ditolak untuk {email}.</p>;

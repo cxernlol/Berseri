@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingBag, Menu, X, User, Search, ChevronDown } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { useUser } from "@auth0/nextjs-auth0";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +15,6 @@ interface NavbarProps {
 export function Navbar({ transparent }: NavbarProps) {
   const pathname = usePathname();
   const { totalItems, isLoaded, openCart } = useCart();
-  const { user } = useUser();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currency, setCurrency] = useState("IDR");
   const [scrolled, setScrolled] = useState(false);
@@ -124,14 +122,13 @@ export function Navbar({ transparent }: NavbarProps) {
             </Link>
 
             {/* Ikon User / Auth */}
-            <a
-              href={user ? "/auth/logout" : "/masuk"}
+            <Link
+              href="/dashboard"
               className="p-1 hover:opacity-75 transition-opacity"
-              aria-label={user ? "Keluar" : "Akun Saya"}
-              title={user ? `Keluar (${user.email})` : undefined}
+              aria-label="Akun Saya"
             >
               <User className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
-            </a>
+            </Link>
 
             {/* Ikon Keranjang dengan Badge Jumlah Item */}
             <button
@@ -212,13 +209,13 @@ export function Navbar({ transparent }: NavbarProps) {
               </select>
             </div>
 
-            <a
-              href={user ? "/auth/logout" : "/masuk"}
+            <Link
+              href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 text-center py-2.5 text-xs uppercase tracking-[0.2em] font-medium bg-white text-black hover:bg-neutral-200 transition-colors"
             >
-              {user ? "Keluar" : "Masuk / Akun"}
-            </a>
+              Masuk / Akun
+            </Link>
           </motion.div>
         )}
       </AnimatePresence>
