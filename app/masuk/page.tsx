@@ -1,33 +1,8 @@
-"use client";
-
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Lock, Mail } from "lucide-react";
-import { useToast } from "@/components/ui/Toast";
+import { ArrowLeft, Mail } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { showToast } = useToast();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      showToast("Email dan kata sandi wajib diisi.", "error");
-      return;
-    }
-
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      showToast("Berhasil masuk ke akun Kembang Berseri!", "success");
-      router.push("/");
-    }, 600);
-  };
-
   return (
     <div className="min-h-screen bg-pastel-bg flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full mx-auto space-y-6">
@@ -61,23 +36,13 @@ export default function LoginPage() {
 
           {/* Social SSO */}
           <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={() => showToast("Login Google (tampilan saja)", "info")}
+            <a
+              href="/auth/login?connection=google-oauth2"
               className="w-full py-2.5 px-4 rounded-xl border border-plum-200 bg-white hover:bg-pastel-pink text-xs font-bold text-plum-900 flex items-center justify-center gap-2.5 transition-colors shadow-2xs"
             >
               <span className="text-blue-500 font-bold">G</span>
               <span>Lanjutkan dengan Google</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => showToast("Login Facebook (tampilan saja)", "info")}
-              className="w-full py-2.5 px-4 rounded-xl border border-plum-200 bg-white hover:bg-pastel-pink text-xs font-bold text-plum-900 flex items-center justify-center gap-2.5 transition-colors shadow-2xs"
-            >
-              <span className="text-blue-600 font-bold">f</span>
-              <span>Lanjutkan dengan Facebook</span>
-            </button>
+            </a>
           </div>
 
           {/* Divider */}
@@ -88,48 +53,20 @@ export default function LoginPage() {
             </span>
           </div>
 
-          {/* Form Email */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Form Email: password entry and reset happen on Auth0 Universal Login */}
+          <form action="/auth/login" method="get" className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-plum-900 mb-1">
+              <label htmlFor="login_hint" className="block text-xs font-bold text-plum-900 mb-1">
                 Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-plum-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login_hint"
+                  name="login_hint"
                   type="email"
                   required
                   placeholder="contoh@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-plum-900">
-                  Kata Sandi
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    showToast("Tautan reset kata sandi dikirim ke email.", "info")
-                  }
-                  className="text-[11px] text-plum-600 hover:underline"
-                >
-                  Lupa kata sandi?
-                </button>
-              </div>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-plum-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Min. 8 karakter"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
                 />
               </div>
@@ -137,10 +74,9 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
               className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-sm transition-all active:scale-98"
             >
-              {isLoading ? "Memproses..." : "Masuk"}
+              Masuk
             </button>
           </form>
 
