@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BadgeCheck, Mail, Package, ShoppingBag, UserRound } from "lucide-react";
+import { ArrowRight, BadgeCheck, Package, ShoppingBag } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
+import { AccountSettings } from "@/components/auth/AccountSettings";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,13 +31,18 @@ async function DashboardContent() {
   if (!user) redirect("/masuk?returnTo=/dashboard");
   if (user.email_confirmed_at && user.email && await isAdminEmail(user.email)) redirect("/admin");
 
+  const username = typeof user.user_metadata.username === "string" && user.user_metadata.username.trim()
+    ? user.user_metadata.username
+    : user.email?.split("@")[0] ?? "Pengguna";
+  const phone = typeof user.user_metadata.phone === "string" ? user.user_metadata.phone : "";
+
   return (
     <>
       <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-plum-600">Akun saya</p>
-          <h1 className="text-3xl sm:text-4xl font-black text-plum-900">Selamat datang kembali</h1>
-          <p className="text-sm text-plum-800/70">Kelola akun dan lihat informasi pesananmu di sini.</p>
+          <h1 className="text-3xl sm:text-4xl font-black text-plum-900">Pengaturan akun</h1>
+          <p className="text-sm text-plum-800/70">Kelola profil, kata sandi, dan informasi pesananmu.</p>
         </div>
         <Link href="/katalog" className="inline-flex items-center justify-center gap-2 rounded-full bg-plum-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-plum-700">
           <ShoppingBag aria-hidden="true" className="h-4 w-4" />
@@ -45,64 +51,38 @@ async function DashboardContent() {
         </Link>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.8fr)]">
-        <section aria-labelledby="orders-heading" className="rounded-3xl border border-plum-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pastel-pink text-plum-700">
-              <Package aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 id="orders-heading" className="text-lg font-bold text-plum-900">Riwayat pesanan</h2>
-              <p className="text-xs text-plum-800/60">Pesanan terbaru dari akunmu</p>
-            </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <aside aria-labelledby="profile-heading" className="rounded-3xl border border-plum-100 bg-white p-6 text-center shadow-sm sm:p-8">
+          <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-plum-200 bg-pastel-bg text-3xl font-bold uppercase text-plum-700">
+            {username.slice(0, 1)}
+          </span>
+          <h2 id="profile-heading" className="mt-4 break-words text-lg font-bold text-plum-900">@{username}</h2>
+          <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
+          <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-plum-800/70">
+            {user.email_confirmed_at ? <BadgeCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" /> : null}
+            {user.email_confirmed_at ? "Email terverifikasi" : "Email belum terverifikasi"}
           </div>
-
-          <div className="rounded-2xl border border-dashed border-plum-200 bg-pastel-bg px-5 py-10 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-plum-600 shadow-2xs">
-              <Package aria-hidden="true" className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-plum-900">Belum ada pesanan tersimpan</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-plum-800/70">
-              Pesanan yang dibuat saat ini dikonfirmasi melalui WhatsApp, jadi belum muncul sebagai riwayat akun.
-            </p>
-            <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">
-              Lihat katalog <ArrowRight aria-hidden="true" className="h-4 w-4" />
-            </Link>
-          </div>
-        </section>
-
-        <aside aria-labelledby="account-heading" className="rounded-3xl border border-plum-100 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pastel-pink text-plum-700">
-              <UserRound aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 id="account-heading" className="text-lg font-bold text-plum-900">Detail akun</h2>
-              <p className="text-xs text-plum-800/60">Informasi akunmu</p>
-            </div>
-          </div>
-
-          <dl className="space-y-4">
-            <div>
-              <dt className="mb-1 flex items-center gap-2 text-xs font-semibold text-plum-800/60">
-                <Mail aria-hidden="true" className="h-4 w-4" /> Email
-              </dt>
-              <dd className="break-all text-sm font-semibold text-plum-900">{user.email ?? "Email tidak tersedia"}</dd>
-            </div>
-            <div>
-              <dt className="mb-1 text-xs font-semibold text-plum-800/60">Status email</dt>
-              <dd className="inline-flex items-center gap-1.5 text-sm font-semibold text-plum-900">
-                {user.email_confirmed_at ? <BadgeCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" /> : null}
-                {user.email_confirmed_at ? "Terverifikasi" : "Belum terverifikasi"}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-7 border-t border-plum-100 pt-5">
+          {phone ? <p className="mt-2 text-xs text-plum-800/55">{phone}</p> : null}
+          <div className="mt-6 border-t border-plum-100 pt-5">
             <DashboardSignOut />
           </div>
         </aside>
+
+        <AccountSettings username={username} phone={phone} />
       </div>
+
+      <section aria-labelledby="orders-heading" className="mt-6 rounded-3xl border border-plum-100 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-6 flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pastel-pink text-plum-700"><Package aria-hidden="true" className="h-5 w-5" /></span>
+          <div><h2 id="orders-heading" className="text-lg font-bold text-plum-900">Riwayat pesanan</h2><p className="text-xs text-plum-800/60">Pesanan terbaru dari akunmu</p></div>
+        </div>
+        <div className="rounded-2xl border border-dashed border-plum-200 bg-pastel-bg px-5 py-10 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-plum-600 shadow-2xs"><Package aria-hidden="true" className="h-5 w-5" /></div>
+          <h3 className="font-bold text-plum-900">Belum ada pesanan tersimpan</h3>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-plum-800/70">Pesanan yang dibuat saat ini dikonfirmasi melalui WhatsApp, jadi belum muncul sebagai riwayat akun.</p>
+          <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">Lihat katalog <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+        </div>
+      </section>
     </>
   );
 }
