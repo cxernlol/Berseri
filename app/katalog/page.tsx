@@ -1,7 +1,8 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
-import { getAllProducts } from "@/lib/products";
+import { getAllProducts } from "@/lib/products-server";
 import { CatalogContent } from "@/components/catalog/CatalogContent";
 
 export const metadata = {
@@ -10,9 +11,7 @@ export const metadata = {
     "Jelajahi koleksi buket bunga segar terbaik untuk wisuda, anniversary, ulang tahun, pernikahan, dan duka cita di Kembang Berseri.",
 };
 
-export default async function CatalogPage() {
-  const products = await getAllProducts();
-
+export default function CatalogPage() {
   return (
     <>
       <Navbar />
@@ -26,7 +25,7 @@ export default async function CatalogPage() {
               </div>
             }
           >
-            <CatalogContent initialProducts={products} />
+            <CatalogProducts />
           </Suspense>
         </div>
       </main>
@@ -34,4 +33,10 @@ export default async function CatalogPage() {
       <Footer />
     </>
   );
+}
+
+async function CatalogProducts() {
+  await connection();
+  const products = await getAllProducts();
+  return <CatalogContent initialProducts={products} />;
 }

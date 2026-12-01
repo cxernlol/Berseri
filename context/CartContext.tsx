@@ -132,7 +132,7 @@ interface CartContextType {
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
-  addToCart: (product: Product, quantity?: number, catatanKhusus?: string) => void;
+  addToCart: (product: Product, quantity?: number, catatanKhusus?: string) => boolean;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -182,13 +182,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = useCallback(
     (product: Product, quantity = 1, catatanKhusus?: string) => {
+      const existingQuantity = state.items.find((item) => item.product.id === product.id)?.quantity ?? 0;
+      if (product.stockTracked && existingQuantity + quantity > (product.stockQuantity ?? 0)) return false;
       dispatch({
         type: "ADD_ITEM",
         payload: { product, quantity, catatanKhusus },
       });
       setIsCartOpen(true);
+      return true;
     },
-    []
+    [state.items]
   );
 
   const removeFromCart = useCallback((productId: string) => {
@@ -197,9 +200,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const updateQuantity = useCallback(
     (productId: string, quantity: number) => {
+      const item = state.items.find((current) => current.product.id === productId);
+      if (item?.product.stockTracked && quantity > (item.product.stockQuantity ?? 0)) return;
       dispatch({ type: "UPDATE_QUANTITY", payload: { productId, quantity } });
     },
-    []
+    [state.items]
   );
 
   const clearCart = useCallback(() => {

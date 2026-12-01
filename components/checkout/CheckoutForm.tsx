@@ -17,7 +17,7 @@ import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
 export function CheckoutForm() {
-  const { items, totalItems, subtotal, potonganDiskon, totalHarga, clearCart, isLoaded } =
+  const { items, totalItems, subtotal, potonganDiskon, totalHarga, voucherCode, clearCart, isLoaded } =
     useCart();
   const { showToast } = useToast();
 
@@ -35,7 +35,7 @@ export function CheckoutForm() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [orderComplete, setOrderComplete] = useState<string | null>(null);
+  const [orderComplete, setOrderComplete] = useState<{ orderNumber: string; totalAmount: number } | null>(null);
 
   if (!isLoaded) {
     return (
@@ -75,17 +75,17 @@ export function CheckoutForm() {
 
         <div className="space-y-2">
           <span className="text-xs font-bold text-plum-600 uppercase tracking-widest">
-            Pesanan Berhasil Dibuat
+            Pesanan Tersimpan
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-plum-900">
             Terima Kasih, {form.namaLengkap}!
           </h1>
           <p className="text-xs sm:text-sm text-plum-800/80">
-            Nomor Pesanan: <span className="font-mono font-bold text-plum-900">{orderComplete}</span>
+            Nomor Pesanan: <span className="font-mono font-bold text-plum-900">{orderComplete.orderNumber}</span>
           </p>
           <p className="text-xs text-plum-800/60 max-w-md mx-auto">
-            Tim florist Kembang Berseri telah menerima pesananmu dan akan
-            menyiapkan rangkaian bunga segar pilihan dengan penuh ketelitian.
+            Pesananmu menunggu konfirmasi stok dan jadwal dari tim Kembang Berseri.
+            Pembayaran belum dikonfirmasi sampai tim memeriksanya.
           </p>
         </div>
 
@@ -102,14 +102,14 @@ export function CheckoutForm() {
           </div>
           <div className="flex justify-between">
             <span className="text-plum-800/70">Total Tagihan:</span>
-            <span className="font-bold text-plum-700">{formatRupiah(totalHarga)}</span>
+            <span className="font-bold text-plum-700">{formatRupiah(orderComplete.totalAmount)}</span>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <a
             href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-              `Halo Florist Kembang Berseri! Saya telah membuat pesanan #${orderComplete} atas nama ${form.namaLengkap}. Mohon konfirmasi jadwal & pembayarannya.`
+              `Halo Florist Kembang Berseri! Saya telah membuat pesanan #${orderComplete.orderNumber} atas nama ${form.namaLengkap}. Mohon konfirmasi jadwal & pembayarannya.`
             )}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -130,7 +130,30 @@ export function CheckoutForm() {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const createOrder = async (channel: "checkout" | "whatsapp") => {
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        channel,
+        form,
+        discountCode: voucherCode,
+        items: items.map((item) => ({
+          productId: item.product.id,
+          quantity: item.quantity,
+          note: item.catatanKhusus,
+          customizations: item.kustomisasiPilihan,
+        })),
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Pesanan gagal disimpan. Coba lagi.");
+    setOrderComplete({ orderNumber: result.order_number, totalAmount: result.total_amount });
+    clearCart();
+    showToast("Pesanan berhasil disimpan.", "success");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.namaLengkap.trim()) {
       showToast("Nama lengkap wajib diisi.", "error");
@@ -146,39 +169,29 @@ export function CheckoutForm() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const orderId = "KB-" + Math.floor(100000 + Math.random() * 900000);
-      setOrderComplete(orderId);
-      clearCart();
+    try {
+      await createOrder("checkout");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.", "error");
+    } finally {
       setIsSubmitting(false);
-      showToast("Pesanan berhasil dikirim!", "success");
-    }, 700);
+    }
   };
 
-  const handleWhatsappDirect = () => {
+  const handleWhatsappDirect = async () => {
     if (!form.namaLengkap.trim() || !form.nomorWhatsapp.trim()) {
       showToast("Isi nama dan nomor kontak terlebih dahulu.", "error");
       return;
     }
 
-    const itemsSummary = items
-      .map((it) => `- ${it.product.nama} (${it.quantity}x) = ${formatRupiah(it.product.harga * it.quantity)}`)
-      .join("\n");
-
-    const text = `Halo Florist Kembang Berseri! Saya ingin memproses pesanan:
-Nama: ${form.namaLengkap}
-WA: ${form.nomorWhatsapp}
-Alamat: ${form.alamatLengkap || "Konfirmasi via chat"}
-Waktu Kirim: ${form.tanggalPengiriman || "Segera"} - ${form.waktuPengiriman}
-
-Daftar Item:
-${itemsSummary}
-
-Total: ${formatRupiah(totalHarga)}
-Metode Bayar: ${form.metodePembayaran}
-${form.catatanPesanan ? `Catatan: ${form.catatanPesanan}` : ""}`;
-
-    window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(text)}`, "_blank");
+    setIsSubmitting(true);
+    try {
+      await createOrder("whatsapp");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -476,6 +489,7 @@ ${form.catatanPesanan ? `Catatan: ${form.catatanPesanan}` : ""}`;
             <button
               type="button"
               onClick={handleWhatsappDirect}
+              disabled={isSubmitting}
               className="w-full py-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
             >
               <MessageCircle className="w-4 h-4 text-emerald-600" />

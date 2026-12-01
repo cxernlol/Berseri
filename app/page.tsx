@@ -1,17 +1,16 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { HeroSlider } from "@/components/common/HeroSlider";
 import { Footer } from "@/components/common/Footer";
 import { ProductCard } from "@/components/product/ProductCard";
-import { getAllProducts, getAllCategories } from "@/lib/products";
+import { getAllCategories } from "@/lib/products";
+import { getAllProducts } from "@/lib/products-server";
 import { FadeIn } from "@/components/reactbits/FadeIn";
+import { connection } from "next/server";
 
-export default async function HomePage() {
-  const products = await getAllProducts();
-  const categories = getAllCategories();
-
+export default function HomePage() {
   return (
     <>
       <Navbar transparent />
@@ -21,7 +20,23 @@ export default async function HomePage() {
         <HeroSlider />
 
         {/* KATALOG PRODUK */}
-        <section id="katalog" className="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
+        <Suspense fallback={<section id="katalog" className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-plum-700">Memuat katalog bunga...</section>}>
+          <HomeCatalog />
+        </Suspense>
+      </main>
+
+      <Footer />
+    </>
+  );
+}
+
+async function HomeCatalog() {
+  await connection();
+  const products = await getAllProducts();
+  const categories = getAllCategories();
+
+  return (
+    <section id="katalog" className="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
           <FadeIn>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
@@ -82,10 +97,6 @@ export default async function HomePage() {
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-        </section>
-      </main>
-
-      <Footer />
-    </>
+    </section>
   );
 }

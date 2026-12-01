@@ -1,16 +1,17 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
-import { getProductBySlug, getAllProducts } from "@/lib/products";
+import { getProductBySlug, getAllProducts } from "@/lib/products-server";
+import { PRODUCTS } from "@/data/products";
 import { ProductDetailClient } from "@/components/product/ProductDetailClient";
 import { ProductCard } from "@/components/product/ProductCard";
 
 export async function generateStaticParams() {
-  const products = await getAllProducts();
-  return products.map((p) => ({
+  return PRODUCTS.map((p) => ({
     slug: p.slug,
   }));
 }
@@ -20,6 +21,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await connection();
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
@@ -35,11 +37,20 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProductDetailPage({
+export default function ProductDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  return <><Navbar /><Suspense fallback={<main className="flex-1 py-20 text-center text-sm text-plum-700">Memuat produk...</main>}><ProductDetailContent params={params} /></Suspense><Footer /></>;
+}
+
+async function ProductDetailContent({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  await connection();
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
@@ -53,9 +64,6 @@ export default async function ProductDetailPage({
     .slice(0, 4);
 
   return (
-    <>
-      <Navbar />
-
       <main className="flex-1 py-8 bg-pastel-bg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {/* Breadcrumb / Back button */}
@@ -99,8 +107,5 @@ export default async function ProductDetailPage({
           </section>
         </div>
       </main>
-
-      <Footer />
-    </>
   );
 }

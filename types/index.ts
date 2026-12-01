@@ -30,6 +30,8 @@ export interface Product {
   isiPaket?: string[];
   pilihanKustomisasi?: string[];
   ulasan?: Review[];
+  stockQuantity?: number;
+  stockTracked?: boolean;
 }
 
 export interface CartItem {

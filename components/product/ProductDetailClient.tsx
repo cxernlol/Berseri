@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Star,
   ShoppingBag,
@@ -23,30 +24,41 @@ interface ProductDetailClientProps {
 }
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
-  const { addToCart } = useCart();
+  const router = useRouter();
+  const { addToCart, closeCart } = useCart();
   const { showToast } = useToast();
 
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<"detail" | "makna" | "ulasan">("detail");
   const [catatan, setCatatan] = useState("");
+  const stockTracked = product.stockTracked ?? false;
+  const stockQuantity = product.stockQuantity ?? 0;
+  const soldOut = stockTracked && stockQuantity < 1;
 
   const hemat = product.hargaAsli ? product.hargaAsli - product.harga : 0;
 
   const handleAddToCart = () => {
-    addToCart(product, quantity, catatan);
+    if (soldOut || (stockTracked && quantity > stockQuantity)) {
+      showToast("Stok produk tidak mencukupi.", "error");
+      return;
+    }
+    if (!addToCart(product, quantity, catatan)) {
+      showToast("Stok produk tidak mencukupi.", "error");
+      return;
+    }
     showToast(
       `${quantity}x "${product.nama}" berhasil ditambahkan ke keranjang!`,
       "success"
     );
   };
 
-  const generateWhatsappUrl = () => {
-    const text = `Halo Florist Kembang Berseri! Saya ingin memesan:
-- Produk: ${product.nama}
-- Jumlah: ${quantity} buket
-- Total: ${formatRupiah(product.harga * quantity)}
-${catatan ? `- Catatan Khusus: ${catatan}` : ""}`;
-    return `https://wa.me/6281234567890?text=${encodeURIComponent(text)}`;
+  const continueToCheckout = () => {
+    if (soldOut || (stockTracked && quantity > stockQuantity) || !addToCart(product, quantity, catatan)) {
+      showToast("Stok produk tidak mencukupi.", "error");
+      return;
+    }
+    closeCart();
+    router.push("/checkout");
   };
 
   return (
@@ -282,7 +294,7 @@ ${catatan ? `- Catatan Khusus: ${catatan}` : ""}`;
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-plum-800 hover:bg-pastel-pink transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-plum-800 hover:bg-pastel-pink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Kurangi kuantitas"
               >
                 <Minus className="w-3.5 h-3.5" />
@@ -293,7 +305,8 @@ ${catatan ? `- Catatan Khusus: ${catatan}` : ""}`;
               <button
                 type="button"
                 onClick={() => setQuantity((q) => q + 1)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-plum-800 hover:bg-pastel-pink transition-colors"
+                disabled={stockTracked && quantity >= stockQuantity}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-plum-800 hover:bg-pastel-pink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Tambah kuantitas"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -303,22 +316,23 @@ ${catatan ? `- Catatan Khusus: ${catatan}` : ""}`;
             <button
               type="button"
               onClick={handleAddToCart}
-              className="flex-1 py-3 px-6 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
+              disabled={soldOut}
+              className="flex-1 py-3 px-6 rounded-full bg-plum-600 hover:bg-plum-700 disabled:cursor-not-allowed disabled:opacity-50 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Tambah ke Keranjang</span>
+              <span>{soldOut ? "Stok Habis" : "Tambah ke Keranjang"}</span>
             </button>
           </div>
 
-          <a
-            href={generateWhatsappUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full py-3 px-6 rounded-full bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+          <button
+            type="button"
+            onClick={continueToCheckout}
+            disabled={soldOut}
+            className="w-full cursor-pointer py-3 px-6 rounded-full bg-white hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 text-emerald-700 border border-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
           >
             <MessageCircle className="w-4 h-4 text-emerald-600" />
-            <span>Pesan via WhatsApp</span>
-          </a>
+            <span>Lanjutkan ke checkout</span>
+          </button>
         </div>
       </div>
     </div>
