@@ -1,28 +1,4 @@
-import { PRODUCTS } from "@/data/products";
 import { Product, ProductCategory } from "@/types";
-
-export async function getAllProducts(): Promise<Product[]> {
-  // ponitail: in-memory mock. upgrade path: fetch from DB/API
-  return PRODUCTS;
-}
-
-export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const product = PRODUCTS.find((p) => p.slug === slug);
-  return product || null;
-}
-
-export async function getFeaturedProducts(): Promise<Product[]> {
-  // Pilihan terlaris dari desain Figma (5 produk unggulan)
-  return PRODUCTS.filter((p) =>
-    [
-      "bouquet-mawar-rossa-romantis",
-      "handbouquet-wisuda-pink-dreamy",
-      "buket-tulip-pastel-dreamy",
-      "handbouquet-wisuda-classic-white",
-      "handbouquet-premium-rose-gold",
-    ].includes(p.slug)
-  );
-}
 
 export function getAllCategories(): ProductCategory[] {
   return [

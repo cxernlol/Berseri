@@ -147,7 +147,7 @@ export function CartView() {
                   <button
                     type="button"
                     onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-plum-800 hover:bg-white"
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-plum-800 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Kurangi kuantitas"
                   >
                     <Minus className="w-3 h-3" />
@@ -158,7 +158,8 @@ export function CartView() {
                   <button
                     type="button"
                     onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-plum-800 hover:bg-white"
+                    disabled={Boolean(item.product.stockTracked && item.quantity >= (item.product.stockQuantity ?? 0))}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-plum-800 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Tambah kuantitas"
                   >
                     <Plus className="w-3 h-3" />

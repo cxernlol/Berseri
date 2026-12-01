@@ -117,6 +117,8 @@ Create admin accounts directly in Supabase Auth; admins do not need to register 
 
 For a sandbox admin login example, create `admin@kembangberseri.com` under **Supabase Dashboard → Authentication → Users → Add user**, set its password there, and confirm the email. Then add the same email to `public.admin_users` in the SQL Editor. Sign in through `/masuk`; this account will open `/admin`. Set the password privately in Supabase rather than storing it in this repository.
 
+To enable Supabase-backed products, stock, orders, and customers, run [`supabase/migrations/20261201120000_store_sync.sql`](supabase/migrations/20261201120000_store_sync.sql) in the Supabase SQL Editor. It seeds the current catalog. Existing stock quantities are unknown, so stock tracking starts disabled for seeded products; enter a real count and enable tracking in `/admin` before relying on stock enforcement. New products start with stock tracking enabled.
+
 ---
 
 ## 📦 Perintah Script yang Tersedia

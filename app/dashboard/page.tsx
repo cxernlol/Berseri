@@ -8,6 +8,7 @@ import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { AccountSettings } from "@/components/auth/AccountSettings";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { formatRupiah } from "@/lib/utils";
 
 export default function DashboardPage() {
   return (
@@ -35,6 +36,12 @@ async function DashboardContent() {
     ? user.user_metadata.username
     : user.email?.split("@")[0] ?? "Pengguna";
   const phone = typeof user.user_metadata.phone === "string" ? user.user_metadata.phone : "";
+  const { data: orders, error: ordersError } = await supabase
+    .from("orders")
+    .select("id, order_number, status, total_amount, created_at, order_items(product_name, quantity)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
 
   return (
     <>
@@ -76,12 +83,31 @@ async function DashboardContent() {
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pastel-pink text-plum-700"><Package aria-hidden="true" className="h-5 w-5" /></span>
           <div><h2 id="orders-heading" className="text-lg font-bold text-plum-900">Riwayat pesanan</h2><p className="text-xs text-plum-800/60">Pesanan terbaru dari akunmu</p></div>
         </div>
+        {ordersError ? (
+          <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-7 text-center text-sm text-amber-900">Riwayat pesanan belum dapat dimuat. Silakan coba lagi nanti.</p>
+        ) : orders?.length ? (
+          <ul className="divide-y divide-plum-100">
+            {orders.map((order) => (
+              <li key={order.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p>
+                  <p className="mt-1 text-xs text-plum-800/60">{new Date(order.created_at).toLocaleDateString("id-ID")} · {order.order_items?.length ?? 0} jenis produk</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="rounded-full bg-pastel-pink px-3 py-1.5 text-[10px] font-bold text-plum-700">{order.status.replaceAll("_", " ")}</span>
+                  <span className="text-sm font-bold text-plum-900">{formatRupiah(order.total_amount)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="rounded-2xl border border-dashed border-plum-200 bg-pastel-bg px-5 py-10 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-plum-600 shadow-2xs"><Package aria-hidden="true" className="h-5 w-5" /></div>
           <h3 className="font-bold text-plum-900">Belum ada pesanan tersimpan</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-plum-800/70">Pesanan yang dibuat saat ini dikonfirmasi melalui WhatsApp, jadi belum muncul sebagai riwayat akun.</p>
           <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">Lihat katalog <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
         </div>
+        )}
       </section>
     </>
   );

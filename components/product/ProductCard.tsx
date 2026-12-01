@@ -20,11 +20,19 @@ export function ProductCard({ product }: ProductCardProps) {
   const { showToast } = useToast();
   const [isLiked, setIsLiked] = useState(false);
   const [btnBounced, setBtnBounced] = useState(false);
+  const soldOut = product.stockTracked && (product.stockQuantity ?? 0) < 1;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(product, 1);
+    if (soldOut) {
+      showToast("Produk ini sedang habis.", "info");
+      return;
+    }
+    if (!addToCart(product, 1)) {
+      showToast("Stok produk tidak mencukupi.", "error");
+      return;
+    }
     setBtnBounced(true);
     setTimeout(() => setBtnBounced(false), 400);
     showToast(`"${product.nama}" ditambahkan ke keranjang!`, "success");
@@ -118,6 +126,7 @@ export function ProductCard({ product }: ProductCardProps) {
             {/* Harga dan CTA */}
             <div className="pt-2 border-t border-plum-50 flex items-center justify-between gap-2 mt-auto">
               <div>
+                {soldOut ? <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-rose-600">Habis</span> : null}
                 <div className="text-base sm:text-lg font-bold text-plum-800">
                   {formatRupiah(product.harga)}
                 </div>
@@ -131,9 +140,10 @@ export function ProductCard({ product }: ProductCardProps) {
               <motion.button
                 type="button"
                 onClick={handleAddToCart}
+                disabled={Boolean(soldOut)}
                 animate={btnBounced ? { scale: [1, 1.25, 0.95, 1] } : {}}
                 transition={{ duration: 0.35 }}
-                className="p-2.5 rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-all duration-200 active:scale-95 shadow-xs"
+                className="p-2.5 rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-all duration-200 active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800"
                 aria-label={`Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"
               >

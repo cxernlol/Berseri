@@ -195,7 +195,8 @@ export function CartDrawer() {
                                   item.quantity + 1
                                 )
                               }
-                              className="p-1 hover:bg-plum-50 text-plum-800 transition-colors"
+                              disabled={Boolean(item.product.stockTracked && item.quantity >= (item.product.stockQuantity ?? 0))}
+                              className="p-1 hover:bg-plum-50 text-plum-800 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                               aria-label="Tambah kuantitas"
                             >
                               <Plus className="w-3 h-3" />
