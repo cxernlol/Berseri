@@ -12,18 +12,18 @@ const links = [
   { label: "Pelanggan", href: "/admin/pelanggan", icon: UsersRound },
 ];
 
-export function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
+export function AdminNavigation({ mobile = false, collapsed = false }: { mobile?: boolean; collapsed?: boolean }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Navigasi admin" className={mobile ? "mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden" : "hidden space-y-1 lg:block"}>
+    <nav id={mobile ? undefined : "admin-desktop-navigation"} aria-label="Navigasi admin" className={mobile ? "mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden" : "hidden space-y-1 lg:block"}>
       {links.map(({ label, href, icon: Icon }) => {
         const active = pathname === href;
         return (
-          <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn(
-            mobile ? "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" : "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold",
+          <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} aria-label={collapsed && !mobile ? label : undefined} title={collapsed && !mobile ? label : undefined} className={cn(
+            mobile ? "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" : `flex items-center rounded-xl py-3 text-sm font-semibold ${collapsed ? "justify-center px-0" : "gap-3 px-3"}`,
             active ? "border-plum-100 bg-plum-50 text-plum-700" : "border-transparent text-plum-800/65 hover:bg-plum-50 hover:text-plum-700",
           )}>
-            <Icon aria-hidden="true" className={mobile ? "h-4 w-4" : "h-[18px] w-[18px]"} />{label}
+            <Icon aria-hidden="true" className={mobile ? "h-4 w-4" : "h-[18px] w-[18px]"} />{!collapsed || mobile ? label : null}
           </Link>
         );
       })}

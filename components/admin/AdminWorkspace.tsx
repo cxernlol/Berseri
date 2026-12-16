@@ -74,7 +74,7 @@ type AdminOverview = {
   activeProductCount: number;
   customerCount: number;
   pendingOrderCount: number;
-  chart: { label: string; count: number }[];
+  charts: Record<"daily" | "weekly" | "monthly", { label: string; count: number }[]>;
 };
 
 export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview }: {
@@ -95,6 +95,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [saving, setSaving] = useState(false);
   const [customerDraft, setCustomerDraft] = useState<AdminCustomer | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
+  const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
 
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -230,8 +231,13 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
         <section aria-labelledby="chart-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5"><h2 id="chart-title" className="font-bold">Pesanan 7 hari terakhir</h2><p className="mt-1 text-xs text-plum-800/55">Jumlah pesanan yang masuk per hari.</p></div>
-          <OrderChart values={overview.chart} />
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div><h2 id="chart-title" className="font-bold">{chartRange === "daily" ? "Pesanan 24 jam terakhir" : chartRange === "weekly" ? "Pesanan 7 hari terakhir" : "Pesanan 30 hari terakhir"}</h2><p className="mt-1 text-xs text-plum-800/55">Jumlah pesanan yang masuk.</p></div>
+            <div className="inline-flex rounded-xl border border-plum-100 bg-pastel-bg p-1" role="group" aria-label="Rentang grafik pesanan">
+              {(["daily", "weekly", "monthly"] as const).map((range) => <button key={range} type="button" aria-pressed={chartRange === range} onClick={() => setChartRange(range)} className={`min-h-8 cursor-pointer rounded-lg px-3 text-[11px] font-semibold transition-colors ${chartRange === range ? "bg-white text-plum-800 shadow-sm" : "text-plum-800/60 hover:text-plum-800"}`}>{range === "daily" ? "Harian" : range === "weekly" ? "Mingguan" : "Bulanan"}</button>)}
+            </div>
+          </div>
+          <OrderChart values={overview.charts[chartRange]} />
         </section>
         <section aria-labelledby="recent-orders-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="recent-orders-title" className="font-bold">Pesanan terbaru</h2><p className="mt-1 text-xs text-plum-800/55">Ringkasan 5 aktivitas terakhir.</p></div><Link href="/admin/pesanan" className="shrink-0 text-xs font-bold text-plum-600 hover:text-plum-800">Lihat semua</Link></div>
@@ -324,7 +330,8 @@ function Metric({ title, value, note, icon: Icon }: { title: string; value: numb
 
 function OrderChart({ values }: { values: { label: string; count: number }[] }) {
   const max = Math.max(1, ...values.map((value) => value.count));
-  return <div className="grid h-48 grid-cols-7 items-end gap-2 border-b border-plum-100 px-1 sm:gap-4">{values.map((value, index) => <div key={`${value.label}-${index}`} className="flex h-full flex-col items-center justify-end gap-2"><span className="text-[10px] font-semibold text-plum-700">{value.count}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height]" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="pb-2 text-[10px] text-plum-800/55">{value.label}</span></div>)}</div>;
+  const showValues = values.length === 7;
+  return <div className="grid h-48 items-end gap-1 border-b border-plum-100 px-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>{values.map((value, index) => <div key={`${value.label}-${index}`} aria-label={`${value.label || `Periode ${index + 1}`}: ${value.count} pesanan`} className="flex h-full min-w-0 flex-col items-center justify-end gap-2"><span className="text-[9px] font-semibold text-plum-700">{showValues ? value.count : ""}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height] duration-300 ease-out" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/55 sm:text-[10px]">{value.label}</span></div>)}</div>;
 }
 
 function EmptyState({ text }: { text: string }) {
