@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { isAllowedProductImageUrl } from "@/lib/products/product-image";
+import { getProductImagePath, isAllowedProductImageUrl, productImageBucket } from "@/lib/products/product-image";
 import type { ProductCategory } from "@/types";
 
 export type AdminActionResult = { success: boolean; message: string };
@@ -116,6 +116,37 @@ export async function setProductActive(id: string, active: boolean): Promise<Adm
     if (error) return { success: false, message: "Status produk gagal diperbarui." };
     invalidateStorefront();
     return { success: true, message: active ? "Produk diaktifkan." : "Produk dinonaktifkan dan disembunyikan dari katalog." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}
+
+export async function deleteProduct(id: string): Promise<AdminActionResult> {
+  if (!id) return { success: false, message: "Produk tidak ditemukan." };
+  try {
+    const db = await getAdminDb();
+    const { data: imageUrl, error } = await db.rpc("admin_delete_product", { p_product_id: id });
+    if (error) {
+      return {
+        success: false,
+        message: error.message.includes("pesanan aktif")
+          ? "Produk masih digunakan pesanan yang sedang diproses. Selesaikan pesanan atau nonaktifkan produk."
+          : "Produk gagal dihapus.",
+      };
+    }
+    if (typeof imageUrl !== "string") return { success: false, message: "Produk tidak ditemukan." };
+
+    invalidateStorefront();
+    const imagePath = getProductImagePath(imageUrl);
+    if (imagePath) {
+      try {
+        const { error: storageError } = await db.storage.from(productImageBucket).remove([imagePath]);
+        if (storageError) return { success: true, message: "Produk dihapus, tetapi foto belum terhapus dari penyimpanan." };
+      } catch {
+        return { success: true, message: "Produk dihapus, tetapi foto belum terhapus dari penyimpanan." };
+      }
+    }
+    return { success: true, message: "Produk berhasil dihapus." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
