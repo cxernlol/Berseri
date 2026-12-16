@@ -32,27 +32,12 @@ export async function loadAdminProducts(): Promise<AdminProduct[]> {
 export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
   const db = createSupabaseAdminClient();
   const { data: rows, error } = await db.from("orders")
-    .select("id, order_number, customer_id, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes")
+    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
-  const ids = (rows ?? []).map((order) => order.id);
-  const customerIds = [...new Set((rows ?? []).map((order) => order.customer_id).filter((id): id is string => Boolean(id)))];
-  const [itemsResult, customersResult] = await Promise.all([
-    ids.length ? db.from("order_items").select("id, order_id, product_name, quantity, line_total").in("order_id", ids) : Promise.resolve({ data: [], error: null }),
-    customerIds.length ? db.from("customers").select("id, full_name, email, phone").in("id", customerIds) : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (itemsResult.error || customersResult.error) throw itemsResult.error ?? customersResult.error;
-  const customers = new Map((customersResult.data ?? []).map((customer) => [customer.id, customer]));
-  const itemsByOrder = new Map<string, { name: string; quantity: number; lineTotal: number }[]>();
-  for (const item of itemsResult.data ?? []) {
-    const items = itemsByOrder.get(item.order_id) ?? [];
-    items.push({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total });
-    itemsByOrder.set(item.order_id, items);
-  }
-
   return (rows ?? []).map((order) => {
-    const customer = customers.get(order.customer_id ?? "");
+    const customer = order.customer[0];
     return {
       id: order.id,
       orderNumber: order.order_number,
@@ -70,7 +55,7 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
       customerName: customer?.full_name ?? "Pelanggan",
       customerEmail: customer?.email ?? null,
       customerPhone: customer?.phone ?? "—",
-      items: itemsByOrder.get(order.id) ?? [],
+      items: order.items.map((item: { product_name: string; quantity: number; line_total: number }) => ({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total })),
     };
   });
 }
@@ -98,8 +83,8 @@ export async function loadAdminOverview() {
   const db = createSupabaseAdminClient();
   const now = new Date();
   const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  const firstDay = new Date(tomorrow);
-  firstDay.setUTCDate(firstDay.getUTCDate() - 7);
+  const monthStart = new Date(tomorrow);
+  monthStart.setUTCDate(monthStart.getUTCDate() - 30);
   const [orders, activeProducts, customers, pendingOrders, admins, logins, trend] = await Promise.all([
     db.from("orders").select("id", { count: "exact", head: true }),
     db.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
@@ -107,23 +92,47 @@ export async function loadAdminOverview() {
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
     db.from("admin_users").select("email", { count: "exact", head: true }),
     db.from("user_logins").select("id", { count: "exact", head: true }),
-    db.from("orders").select("created_at, total_amount").gte("created_at", firstDay.toISOString()).lt("created_at", tomorrow.toISOString()),
+    db.from("orders").select("created_at").gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString()),
   ]);
   const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, admins.error, logins.error, trend.error].find(Boolean);
   if (error) throw error;
 
-  const byDay = new Map((trend.data ?? []).map((order) => [order.created_at.slice(0, 10), 0]));
+  const byDay = new Map<string, number>();
+  const byHour = Array.from({ length: 24 }, () => 0);
+  const dailyStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   for (const order of trend.data ?? []) {
-    const day = order.created_at.slice(0, 10);
+    const createdAt = new Date(order.created_at);
+    const day = createdAt.toISOString().slice(0, 10);
     byDay.set(day, (byDay.get(day) ?? 0) + 1);
+    if (createdAt >= dailyStart && createdAt < now) {
+      const hour = Math.floor((createdAt.getTime() - dailyStart.getTime()) / (60 * 60 * 1000));
+      byHour[hour] += 1;
+    }
   }
-  const chart = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(firstDay);
+  const chartDaily = byHour.map((count, index) => {
+    const hour = new Date(dailyStart.getTime() + index * 60 * 60 * 1000);
+    return {
+      label: index % 6 === 0 ? hour.toLocaleTimeString("id-ID", { hour: "2-digit", timeZone: "Asia/Jakarta" }) : "",
+      count,
+    };
+  });
+  const weekStart = new Date(tomorrow);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 7);
+  const chartWeekly = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(weekStart);
     day.setUTCDate(day.getUTCDate() + index);
     const key = day.toISOString().slice(0, 10);
     return {
       label: day.toLocaleDateString("id-ID", { weekday: "short", timeZone: "UTC" }),
       count: byDay.get(key) ?? 0,
+    };
+  });
+  const chartMonthly = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(monthStart);
+    day.setUTCDate(day.getUTCDate() + index);
+    return {
+      label: index % 5 === 0 || index === 29 ? String(day.getUTCDate()) : "",
+      count: byDay.get(day.toISOString().slice(0, 10)) ?? 0,
     };
   });
   return {
@@ -133,6 +142,6 @@ export async function loadAdminOverview() {
     pendingOrderCount: pendingOrders.count ?? 0,
     adminCount: admins.count ?? 0,
     loginCount: logins.count ?? 0,
-    chart,
+    charts: { daily: chartDaily, weekly: chartWeekly, monthly: chartMonthly },
   };
 }
