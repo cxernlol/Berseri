@@ -19,7 +19,7 @@ export function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       {links.map(({ label, href, icon: Icon }) => {
         const active = pathname === href;
         return (
-          <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn(
+          <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn(
             mobile ? "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" : "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold",
             active ? "border-plum-100 bg-plum-50 text-plum-700" : "border-transparent text-plum-800/65 hover:bg-plum-50 hover:text-plum-700",
           )}>

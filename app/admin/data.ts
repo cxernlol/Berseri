@@ -32,27 +32,12 @@ export async function loadAdminProducts(): Promise<AdminProduct[]> {
 export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
   const db = createSupabaseAdminClient();
   const { data: rows, error } = await db.from("orders")
-    .select("id, order_number, customer_id, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes")
+    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
-  const ids = (rows ?? []).map((order) => order.id);
-  const customerIds = [...new Set((rows ?? []).map((order) => order.customer_id).filter((id): id is string => Boolean(id)))];
-  const [itemsResult, customersResult] = await Promise.all([
-    ids.length ? db.from("order_items").select("id, order_id, product_name, quantity, line_total").in("order_id", ids) : Promise.resolve({ data: [], error: null }),
-    customerIds.length ? db.from("customers").select("id, full_name, email, phone").in("id", customerIds) : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (itemsResult.error || customersResult.error) throw itemsResult.error ?? customersResult.error;
-  const customers = new Map((customersResult.data ?? []).map((customer) => [customer.id, customer]));
-  const itemsByOrder = new Map<string, { name: string; quantity: number; lineTotal: number }[]>();
-  for (const item of itemsResult.data ?? []) {
-    const items = itemsByOrder.get(item.order_id) ?? [];
-    items.push({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total });
-    itemsByOrder.set(item.order_id, items);
-  }
-
   return (rows ?? []).map((order) => {
-    const customer = customers.get(order.customer_id ?? "");
+    const customer = order.customer[0];
     return {
       id: order.id,
       orderNumber: order.order_number,
@@ -70,7 +55,7 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
       customerName: customer?.full_name ?? "Pelanggan",
       customerEmail: customer?.email ?? null,
       customerPhone: customer?.phone ?? "—",
-      items: itemsByOrder.get(order.id) ?? [],
+      items: order.items.map((item: { product_name: string; quantity: number; line_total: number }) => ({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total })),
     };
   });
 }
