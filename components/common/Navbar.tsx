@@ -22,6 +22,7 @@ export function Navbar({ transparent }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +66,8 @@ export function Navbar({ transparent }: NavbarProps) {
     let currentUser: { user_metadata?: Record<string, unknown> } | null = null;
     const updateAvatar = async (user: { user_metadata?: Record<string, unknown> } | null) => {
       currentUser = user;
-      if (!user) { setAvatarUrl(null); return; }
+      if (!user) { setIsAuthenticated(false); setAvatarUrl(null); return; }
+      setIsAuthenticated(true);
       const path = user.user_metadata?.avatar_path;
       if (typeof path === "string") {
         const { data } = await supabase.storage.from("avatars").createSignedUrl(path, 3600);
@@ -159,7 +161,7 @@ export function Navbar({ transparent }: NavbarProps) {
             </Link>
 
             {/* Ikon User / Auth */}
-            <div className="relative" ref={accountMenuRef}>
+            {isAuthenticated ? <div className="relative" ref={accountMenuRef}>
               <button
                 type="button"
                 onClick={() => setAccountMenuOpen((open) => !open)}
@@ -188,7 +190,11 @@ export function Navbar({ transparent }: NavbarProps) {
                   </button>
                 </div>
               ) : null}
-            </div>
+            </div> : (
+              <Link href="/masuk" className="p-1 transition-opacity hover:opacity-75" aria-label="Akun Saya">
+                <User className="h-4 w-4 stroke-[1.5] sm:h-5 sm:w-5" />
+              </Link>
+            )}
 
             {/* Ikon Keranjang dengan Badge Jumlah Item */}
             <button

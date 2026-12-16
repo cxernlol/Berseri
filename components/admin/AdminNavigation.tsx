@@ -1,0 +1,32 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, Package, ShoppingBag, UsersRound } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const links = [
+  { label: "Ringkasan", href: "/admin", icon: LayoutDashboard },
+  { label: "Pesanan", href: "/admin/pesanan", icon: ShoppingBag },
+  { label: "Produk", href: "/admin/produk", icon: Package },
+  { label: "Pelanggan", href: "/admin/pelanggan", icon: UsersRound },
+];
+
+export function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Navigasi admin" className={mobile ? "mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden" : "hidden space-y-1 lg:block"}>
+      {links.map(({ label, href, icon: Icon }) => {
+        const active = pathname === href;
+        return (
+          <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn(
+            mobile ? "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" : "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold",
+            active ? "border-plum-100 bg-plum-50 text-plum-700" : "border-transparent text-plum-800/65 hover:bg-plum-50 hover:text-plum-700",
+          )}>
+            <Icon aria-hidden="true" className={mobile ? "h-4 w-4" : "h-[18px] w-[18px]"} />{label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
