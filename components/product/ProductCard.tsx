@@ -52,7 +52,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <TiltCard maxTilt={6} className="h-full">
-      <div className="group flex flex-col h-full bg-white border border-plum-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:border-plum-300 transition-all duration-300">
+      <div className="group flex flex-col h-full bg-white border border-plum-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:border-plum-300 transition-all duration-200">
         <Link href={`/katalog/${product.slug}`} className="flex flex-col h-full">
           {/* Gambar buket */}
           <div className="relative aspect-4/3 w-full overflow-hidden bg-pastel-pink/40">
@@ -61,7 +61,7 @@ export function ProductCard({ product }: ProductCardProps) {
               alt={product.nama}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              className="object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
+              className="object-cover group-hover:scale-108 transition-transform duration-200 ease-out"
             />
 
             {/* Badge Label */}
@@ -141,8 +141,8 @@ export function ProductCard({ product }: ProductCardProps) {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={Boolean(soldOut)}
-                animate={btnBounced ? { scale: [1, 1.25, 0.95, 1] } : {}}
-                transition={{ duration: 0.35 }}
+                animate={btnBounced ? { scale: [0, 1.08, 1] } : {}}
+                transition={{ duration: 0.16 }}
                 className="p-2.5 rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-all duration-200 active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800"
                 aria-label={`Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"

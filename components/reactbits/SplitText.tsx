@@ -9,7 +9,7 @@ interface SplitTextProps {
   delay?: number;
 }
 
-export function SplitText({ text, className = "", delay = 0.05 }: SplitTextProps) {
+export function SplitText({ text, className = "", delay = 0.005 }: SplitTextProps) {
   const shouldReduceMotion = useReducedMotion();
   const words = text.split(" ");
 
@@ -24,11 +24,11 @@ export function SplitText({ text, className = "", delay = 0.05 }: SplitTextProps
           {word.split("").map((char, charIndex) => (
             <motion.span
               key={charIndex}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, scale: 0 }}
+              animate={{ opacity: 1, scale: 1 }}
               transition={{
-                duration: 0.35,
-                delay: (wordIndex * word.length + charIndex) * delay,
+                duration: 0.16,
+                delay: (wordIndex * word.length + charIndex) * Math.min(delay, 0.005),
                 ease: [0.22, 1, 0.36, 1],
               }}
               className="inline-block"

@@ -91,7 +91,7 @@ async function HomeCatalog() {
           <div className="mt-14 text-center">
             <Link
               href="/katalog"
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-wider uppercase transition-all duration-300 hover:scale-105 shadow-md"
+              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-wider uppercase transition-all duration-200 hover:scale-105 shadow-md"
             >
               <span>Jelajahi Seluruh Katalog Bunga</span>
               <ArrowRight className="w-4 h-4" />

@@ -83,7 +83,7 @@ export function HeroSlider({
         return (
           <div
             key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+            className={`absolute inset-0 transition-opacity duration-200 ease-in-out ${
               isActive ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
             }`}
           >
@@ -93,7 +93,7 @@ export function HeroSlider({
               fill
               priority={index === 0}
               sizes="100vw"
-              className="object-cover object-center transform scale-100 transition-transform duration-7000 ease-out"
+              className="object-cover object-center transform scale-100 transition-transform duration-200 ease-out"
             />
             {/* Overlay tipis agar teks selalu kontras & terbaca */}
             <div className="absolute inset-0 bg-black/30" />
@@ -108,7 +108,7 @@ export function HeroSlider({
           return (
             <div
               key={slide.id}
-              className="flex flex-col items-center animate-fadeIn"
+              className="flex flex-col items-center animate-scale-in"
             >
               {/* Subjudul kecil */}
               <p className="text-xs sm:text-sm tracking-[0.3em] uppercase text-white/90 font-medium mb-3 sm:mb-4">
@@ -123,7 +123,7 @@ export function HeroSlider({
               {/* Tombol CTA plum sudut membulat */}
               <Link
                 href={slide.buttonLink}
-                className="inline-block bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-[0.2em] uppercase px-8 py-3.5 rounded-full transition-all duration-300 hover:scale-105 shadow-lg border border-plum-700/50"
+                className="inline-block bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-[0.2em] uppercase px-8 py-3.5 rounded-full transition-all duration-200 hover:scale-105 shadow-lg border border-plum-700/50"
               >
                 {slide.buttonText}
               </Link>
@@ -159,7 +159,7 @@ export function HeroSlider({
             key={index}
             onClick={() => setCurrentIndex(index)}
             aria-label={`Ke slide ${index + 1}`}
-            className={`h-1.5 transition-all duration-300 rounded-full ${
+            className={`h-1.5 transition-all duration-200 rounded-full ${
               index === currentIndex
                 ? "w-8 bg-white"
                 : "w-2 bg-white/40 hover:bg-white/70"
@@ -175,7 +175,7 @@ export function HeroSlider({
         className="hidden sm:inline-flex absolute bottom-7 right-6 sm:right-10 z-20 items-center gap-1.5 text-white/80 hover:text-white text-xs tracking-widest uppercase transition-colors"
       >
         <span>Katalog Bunga</span>
-        <ChevronDown className="w-4 h-4 animate-bounce" />
+        <ChevronDown className="w-4 h-4" />
       </Link>
     </section>
   );

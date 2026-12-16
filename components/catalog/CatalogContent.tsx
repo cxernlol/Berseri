@@ -184,9 +184,11 @@ export function CatalogContent({ initialProducts }: CatalogContentProps) {
       <AnimatePresence>
         {showFilters && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, height: 0, scale: 0 }}
+            animate={{ opacity: 1, height: "auto", scale: 1 }}
+            exit={{ opacity: 0, height: 0, scale: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            style={{ transformOrigin: "top center" }}
             className="overflow-hidden"
           >
             <div className="bg-white p-6 rounded-2xl border border-plum-100 shadow-2xs space-y-4">
@@ -263,10 +265,10 @@ export function CatalogContent({ initialProducts }: CatalogContentProps) {
             <motion.div
               key={prod.id}
               layout
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, scale: 0 }}
+              transition={{ duration: 0.16 }}
             >
               <ProductCard product={prod} />
             </motion.div>

@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ShoppingBag, Menu, X, User, Search } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ShoppingBag, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/language/LanguageProvider";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface NavbarProps {
   transparent?: boolean;
@@ -14,9 +16,14 @@ interface NavbarProps {
 
 export function Navbar({ transparent }: NavbarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { totalItems, isLoaded, openCart } = useCart();
+  const { language, setLanguage } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   // Jika transparent tidak di-pass, otomatis transparan hanya di homepage "/"
   const isTransparent = transparent ?? pathname === "/";
@@ -29,10 +36,56 @@ export function Navbar({ transparent }: NavbarProps) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) setAccountMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [accountMenuOpen]);
+
+  async function signOut() {
+    await createSupabaseBrowserClient().auth.signOut();
+    setAccountMenuOpen(false);
+    router.replace("/masuk");
+    router.refresh();
+  }
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    let active = true;
+    let currentUser: { user_metadata?: Record<string, unknown> } | null = null;
+    const updateAvatar = async (user: { user_metadata?: Record<string, unknown> } | null) => {
+      currentUser = user;
+      if (!user) { setAvatarUrl(null); return; }
+      const path = user.user_metadata?.avatar_path;
+      if (typeof path === "string") {
+        const { data } = await supabase.storage.from("avatars").createSignedUrl(path, 3600);
+        if (active) setAvatarUrl(data?.signedUrl ?? null);
+      } else {
+        const fallback = user.user_metadata?.avatar_url;
+        if (active) setAvatarUrl(typeof fallback === "string" && fallback.startsWith("https://") ? fallback : null);
+      }
+    };
+    void supabase.auth.getUser().then(({ data }) => updateAvatar(data.user));
+    const refreshTimer = window.setInterval(() => { if (currentUser) void updateAvatar(currentUser); }, 50 * 60 * 1000);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => { if (active) void updateAvatar(session?.user ?? null); }, 0);
+    });
+    return () => { active = false; window.clearInterval(refreshTimer); subscription.unsubscribe(); };
+  }, []);
+
   const navLinks = [
     { name: "Beranda", href: "/" },
     { name: "Katalog", href: "/katalog" },
-    { name: "Dekorasi", href: "/katalog?kategori=Pernikahan" },
     { name: "Tentang Kami", href: "/tentang" },
   ];
 
@@ -44,7 +97,7 @@ export function Navbar({ transparent }: NavbarProps) {
   // Gaya dinamis saat di atas hero transparan vs di halaman biasa
   const headerClasses = isTransparent
     ? cn(
-        "absolute top-0 inset-x-0 z-50 transition-all duration-300 text-white",
+        "absolute top-0 inset-x-0 z-50 transition-all duration-200 text-white",
         scrolled ? "bg-black/40 backdrop-blur-md py-4" : "bg-transparent py-5 sm:py-6"
       )
     : "sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-plum-100 text-plum-900 py-4";
@@ -86,14 +139,15 @@ export function Navbar({ transparent }: NavbarProps) {
 
           {/* SISI KANAN: Bahasa, Search, User, Cart */}
           <div className="flex items-center gap-4 sm:gap-6">
-            <span
-              className="inline-flex h-8 min-w-8 items-center justify-center text-lg leading-none"
-              role="img"
-              aria-label="Bahasa Indonesia"
-              title="Bahasa Indonesia"
+            <select
+              aria-label="Language"
+              value={language.toUpperCase()}
+              onChange={(event) => setLanguage(event.target.value.toLowerCase() as "id" | "en")}
+              className="h-8 min-w-12 cursor-pointer rounded-md bg-transparent px-1 text-xs font-semibold tracking-widest focus:outline-hidden focus:ring-2 focus:ring-plum-300"
             >
-              🇮🇩
-            </span>
+              <option value="ID" className="bg-white text-plum-900">ID</option>
+              <option value="EN" className="bg-white text-plum-900">EN</option>
+            </select>
 
             {/* Ikon Search */}
             <Link
@@ -105,13 +159,36 @@ export function Navbar({ transparent }: NavbarProps) {
             </Link>
 
             {/* Ikon User / Auth */}
-            <Link
-              href="/dashboard"
-              className="p-1 hover:opacity-75 transition-opacity"
-              aria-label="Akun Saya"
-            >
-              <User className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
-            </Link>
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="flex h-8 w-8 items-center justify-center rounded-full p-1 transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                aria-label="Akun Saya"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+              >
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+                ) : (
+                  <User className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
+                )}
+              </button>
+              {accountMenuOpen ? (
+                <div role="menu" className="absolute right-0 top-full z-[60] mt-3 w-52 overflow-hidden rounded-2xl border border-plum-100 bg-white p-1.5 text-plum-900 shadow-xl">
+                  <Link href="/dashboard" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Kelola Profil
+                  </Link>
+                  <Link href="/dashboard#orders-heading" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
+                  </Link>
+                  <div className="my-1 border-t border-plum-100" />
+                  <button type="button" role="menuitem" onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
+                    <LogOut className="h-4 w-4" aria-hidden="true" />Logout
+                  </button>
+                </div>
+              ) : null}
+            </div>
 
             {/* Ikon Keranjang dengan Badge Jumlah Item */}
             <button
@@ -149,9 +226,11 @@ export function Navbar({ transparent }: NavbarProps) {
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, height: 0, scale: 0 }}
+            animate={{ opacity: 1, height: "auto", scale: 1 }}
+            exit={{ opacity: 0, height: 0, scale: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            style={{ transformOrigin: "top center" }}
             className={cn(
               "lg:hidden px-6 pt-4 pb-8 flex flex-col gap-4 border-t mt-4",
               isTransparent

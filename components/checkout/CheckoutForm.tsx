@@ -9,7 +9,6 @@ import {
   QrCode,
   Banknote,
   CreditCard,
-  MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
@@ -107,18 +106,6 @@ export function CheckoutForm() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          <a
-            href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-              `Halo Florist Kembang Berseri! Saya telah membuat pesanan #${orderComplete.orderNumber} atas nama ${form.namaLengkap}. Mohon konfirmasi jadwal & pembayarannya.`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full sm:w-auto px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Konfirmasi ke WhatsApp</span>
-          </a>
-
           <Link
             href="/"
             className="w-full sm:w-auto px-6 py-3 rounded-full bg-pastel-pink hover:bg-pastel-rose text-plum-900 font-semibold text-xs border border-plum-200"
@@ -130,12 +117,12 @@ export function CheckoutForm() {
     );
   }
 
-  const createOrder = async (channel: "checkout" | "whatsapp") => {
+  const createOrder = async () => {
     const response = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        channel,
+        channel: "checkout",
         form,
         discountCode: voucherCode,
         items: items.map((item) => ({
@@ -170,23 +157,7 @@ export function CheckoutForm() {
 
     setIsSubmitting(true);
     try {
-      await createOrder("checkout");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.", "error");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleWhatsappDirect = async () => {
-    if (!form.namaLengkap.trim() || !form.nomorWhatsapp.trim()) {
-      showToast("Isi nama dan nomor kontak terlebih dahulu.", "error");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await createOrder("whatsapp");
+      await createOrder();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.", "error");
     } finally {
@@ -195,7 +166,7 @@ export function CheckoutForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
         <span className="text-xs font-bold uppercase tracking-wider text-plum-600">
           Checkout
@@ -203,11 +174,11 @@ export function CheckoutForm() {
         <h1 className="text-3xl font-extrabold text-plum-900">Proses Pesanan</h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Input Section */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-4">
           {/* 1. Informasi Pemesan */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-plum-100 shadow-2xs space-y-4">
+          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
                 1
@@ -215,8 +186,8 @@ export function CheckoutForm() {
               <span>Informasi Pemesan</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div>
                 <label className="block text-xs font-bold text-plum-900 mb-1">
                   Nama Lengkap *
                 </label>
@@ -260,7 +231,7 @@ export function CheckoutForm() {
           </div>
 
           {/* 2. Alamat Pengiriman */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-plum-100 shadow-2xs space-y-4">
+          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
                 2
@@ -268,7 +239,7 @@ export function CheckoutForm() {
               <span>Alamat Pengiriman</span>
             </h2>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-plum-900 mb-1">
                   Alamat Lengkap *
@@ -283,7 +254,7 @@ export function CheckoutForm() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-plum-900 mb-1">
                     Kota / Kabupaten *
@@ -310,7 +281,7 @@ export function CheckoutForm() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-plum-900 mb-1">
                     Tanggal Pengiriman
@@ -342,7 +313,7 @@ export function CheckoutForm() {
           </div>
 
           {/* 3. Metode Pembayaran (Figma Page 13 & 14) */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-plum-100 shadow-2xs space-y-4">
+          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
                 3
@@ -382,7 +353,7 @@ export function CheckoutForm() {
                 return (
                   <label
                     key={m.id}
-                    className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                    className={`flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                       isSelected
                         ? "bg-pastel-pink border-plum-600 shadow-2xs"
                         : "bg-pastel-bg border-plum-100 hover:border-plum-300"
@@ -412,7 +383,7 @@ export function CheckoutForm() {
           </div>
 
           {/* 4. Catatan Pesanan */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
+          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900">Catatan Pesanan</h2>
             <textarea
               rows={2}
@@ -425,7 +396,7 @@ export function CheckoutForm() {
         </div>
 
         {/* Sidebar Ringkasan (Figma Page 14) */}
-        <div className="lg:col-span-4 bg-white p-6 rounded-3xl border border-plum-100 shadow-sm space-y-6">
+        <div className="lg:col-span-4 bg-white p-5 rounded-3xl border border-plum-100 shadow-sm space-y-5">
           <h2 className="text-base font-bold text-plum-900 border-b border-plum-50 pb-3">
             Ringkasan ({totalItems} item)
           </h2>
@@ -476,8 +447,7 @@ export function CheckoutForm() {
             </div>
           </div>
 
-          {/* CTA Buttons */}
-          <div className="space-y-2 pt-2">
+          <div className="pt-1">
             <button
               type="submit"
               disabled={isSubmitting}
@@ -486,15 +456,6 @@ export function CheckoutForm() {
               {isSubmitting ? "Memproses..." : "Buat Pesanan"}
             </button>
 
-            <button
-              type="button"
-              onClick={handleWhatsappDirect}
-              disabled={isSubmitting}
-              className="w-full py-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-600" />
-              <span>Pesan via WhatsApp</span>
-            </button>
           </div>
 
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-plum-800/60">
