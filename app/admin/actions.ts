@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isAllowedProductImageUrl } from "@/lib/products/product-image";
 import type { ProductCategory } from "@/types";
 
 export type AdminActionResult = { success: boolean; message: string };
@@ -40,6 +41,7 @@ async function getAdminDb() {
 
 function invalidateStorefront() {
   revalidatePath("/admin");
+  revalidatePath("/admin/produk");
   revalidatePath("/");
   revalidatePath("/katalog");
   revalidatePath("/katalog/[slug]", "page");
@@ -60,7 +62,7 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
     if (name.length < 2 || name.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
       return { success: false, message: "Nama atau slug produk tidak valid." };
     }
-    if (url.protocol !== "https:" || url.hostname !== "images.unsplash.com" || input.harga < 0 || !Number.isInteger(input.harga) || input.stockQuantity < 0 || !Number.isInteger(input.stockQuantity)) {
+    if (!isAllowedProductImageUrl(imageUrl, url) || input.harga < 0 || !Number.isInteger(input.harga) || input.stockQuantity < 0 || !Number.isInteger(input.stockQuantity)) {
       return { success: false, message: "Harga, stok, atau URL gambar tidak valid." };
     }
     if (input.hargaAsli !== null && (!Number.isInteger(input.hargaAsli) || input.hargaAsli < input.harga)) {

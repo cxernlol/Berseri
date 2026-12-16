@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { Check, ClipboardList, Edit3, Package, Plus, Search, UsersRound, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { formatRupiah } from "@/lib/utils";
@@ -15,6 +16,8 @@ import {
   saveCustomer,
   type ProductInput,
 } from "@/app/admin/actions";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getProductImagePath, isAllowedProductImageUrl, maxProductImageSize, productImageBucket } from "@/lib/products/product-image";
 
 export type AdminProduct = ProductInput & { isActive: boolean };
 export type AdminOrder = {
@@ -84,6 +87,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const router = useRouter();
   const { showToast } = useToast();
   const [productDraft, setProductDraft] = useState<ProductInput | null>(null);
+  const [originalProductImage, setOriginalProductImage] = useState<string | null>(null);
+  const [stagedImagePath, setStagedImagePath] = useState<string | null>(null);
+  const [stagedImageUrl, setStagedImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [customerDraft, setCustomerDraft] = useState<AdminCustomer | null>(null);
@@ -97,9 +104,69 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     setSaving(false);
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) {
+      const storage = createSupabaseBrowserClient().storage.from(productImageBucket);
+      const oldPath = originalProductImage ? getProductImagePath(originalProductImage) : null;
+      if (oldPath && originalProductImage !== productDraft.gambar) await storage.remove([oldPath]);
+      if (stagedImagePath && productDraft.gambar !== stagedImageUrl) await storage.remove([stagedImagePath]);
       setProductDraft(null);
+      setOriginalProductImage(null);
+      setStagedImagePath(null);
+      setStagedImageUrl(null);
       router.refresh();
     }
+  }
+
+  function editProduct(product: ProductInput) {
+    setProductDraft({ ...product });
+    setOriginalProductImage(product.gambar || null);
+    setStagedImagePath(null);
+    setStagedImageUrl(null);
+  }
+
+  async function closeProductDraft() {
+    if (stagedImagePath) await createSupabaseBrowserClient().storage.from(productImageBucket).remove([stagedImagePath]);
+    setProductDraft(null);
+    setOriginalProductImage(null);
+    setStagedImagePath(null);
+    setStagedImageUrl(null);
+  }
+
+  async function uploadProductImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !productDraft) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > maxProductImageSize) {
+      showToast("Pilih JPG, PNG, WebP, atau AVIF dengan ukuran maksimal 5 MB.", "error");
+      return;
+    }
+
+    setUploadingImage(true);
+    const supabase = createSupabaseBrowserClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setUploadingImage(false);
+      showToast("Sesi admin tidak ditemukan. Silakan masuk kembali.", "error");
+      return;
+    }
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+    const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage.from(productImageBucket).upload(path, file, {
+      cacheControl: "31536000",
+      contentType: file.type,
+      upsert: false,
+    });
+    setUploadingImage(false);
+    if (error) {
+      showToast("Foto produk gagal diunggah. Pastikan migrasi storage sudah dijalankan.", "error");
+      return;
+    }
+
+    const { data: { publicUrl } } = supabase.storage.from(productImageBucket).getPublicUrl(path);
+    if (stagedImagePath) await supabase.storage.from(productImageBucket).remove([stagedImagePath]);
+    setStagedImagePath(path);
+    setStagedImageUrl(publicUrl);
+    setProductDraft((current) => current ? { ...current, gambar: publicUrl } : current);
+    showToast("Foto diunggah. Simpan produk untuk menerapkan perubahan.", "success");
   }
 
   async function changeOrderStatus(orderId: string, status: string) {
@@ -137,6 +204,14 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   const visibleCustomers = customers.filter((customer) => `${customer.name} ${customer.email ?? ""} ${customer.phone}`.toLowerCase().includes(customerSearch.trim().toLowerCase()));
+  const productImagePreview = (() => {
+    if (!productDraft?.gambar) return null;
+    try {
+      return isAllowedProductImageUrl(productDraft.gambar, new URL(productDraft.gambar)) ? productDraft.gambar : null;
+    } catch {
+      return null;
+    }
+  })();
 
   return (
     <>
@@ -196,14 +271,21 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "products" ? <section id="produk" aria-labelledby="products-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/55">Perubahan produk dan stok akan tampil di halaman utama dan katalog.</p></div><button type="button" onClick={() => setProductDraft({ ...blankProduct })} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/55">Perubahan produk dan stok akan tampil di halaman utama dan katalog.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
 
         {productDraft ? <form onSubmit={submitProduct} className="mb-6 rounded-2xl border border-plum-200 bg-pastel-bg p-4 sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" onClick={() => setProductDraft(null)} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>
+          <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" disabled={uploadingImage} onClick={() => void closeProductDraft()} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white disabled:opacity-50" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Field label="Nama produk"><input required maxLength={120} className={inputClass} value={productDraft.nama} onChange={(event) => setProductDraft({ ...productDraft, nama: event.target.value })} /></Field>
             <Field label="Slug URL"><input required pattern="[a-z0-9]+(-[a-z0-9]+)*" className={inputClass} value={productDraft.slug} onChange={(event) => setProductDraft({ ...productDraft, slug: event.target.value })} placeholder="buket-mawar-merah" /></Field>
-            <Field label="URL gambar (images.unsplash.com)"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => setProductDraft({ ...productDraft, gambar: event.target.value })} /></Field>
+            <div className="space-y-3">
+              <label className="block text-[11px] font-semibold text-plum-800/75">Unggah foto (maks. 5 MB)
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingImage || saving} onChange={uploadProductImage} className="mt-1.5 block min-h-10 w-full cursor-pointer rounded-xl border border-plum-200 bg-white px-2 py-2 text-[10px] text-plum-800 file:mr-2 file:rounded-full file:border-0 file:bg-plum-50 file:px-3 file:py-1 file:text-[10px] file:font-bold file:text-plum-700" />
+              </label>
+              {uploadingImage ? <p className="text-[10px] font-semibold text-plum-600">Mengunggah foto...</p> : null}
+              <Field label="Atau masukkan URL gambar"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => setProductDraft({ ...productDraft, gambar: event.target.value })} /></Field>
+              {productImagePreview ? <div className="relative h-28 w-28 overflow-hidden rounded-xl border border-plum-100 bg-white"><Image src={productImagePreview} alt={`Pratinjau ${productDraft.nama || "foto produk"}`} fill sizes="112px" className="object-cover" /></div> : null}
+            </div>
             <Field label="Harga jual (Rp)"><input required type="number" min={0} step={1000} className={inputClass} value={productDraft.harga} onChange={(event) => setProductDraft({ ...productDraft, harga: Number(event.target.value) })} /></Field>
             <Field label="Harga awal (opsional)"><input type="number" min={productDraft.harga} step={1000} className={inputClass} value={productDraft.hargaAsli ?? ""} onChange={(event) => setProductDraft({ ...productDraft, hargaAsli: event.target.value ? Number(event.target.value) : null })} /></Field>
             <Field label="Label (opsional)"><input maxLength={80} className={inputClass} value={productDraft.label ?? ""} onChange={(event) => setProductDraft({ ...productDraft, label: event.target.value || null })} placeholder="Terlaris" /></Field>
@@ -215,10 +297,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             <Field label="Isi paket (satu per baris)"><textarea rows={3} className={inputClass} value={productDraft.isiPaket.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, isiPaket: event.target.value.split("\n") })} /></Field>
             <Field label="Opsi kustomisasi (satu per baris)"><textarea rows={3} className={inputClass} value={productDraft.pilihanKustomisasi.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, pilihanKustomisasi: event.target.value.split("\n") })} /></Field>
           </div>
-          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setProductDraft(null)} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white">Batal</button><button type="submit" disabled={saving} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
+          <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><p className="font-bold text-plum-900">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/50">{product.slug}</p></td><td className="px-3 py-3 whitespace-nowrap">{formatRupiah(product.harga)}</td><td className="px-3 py-3">{product.stockTracked ? `${product.stockQuantity} unit` : "Tidak dilacak"}</td><td className="px-3 py-3">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => setProductDraft({ ...product })} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button></div></td></tr>)}</tbody></table></div>}
+        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-900">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/50">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap">{formatRupiah(product.harga)}</td><td className="px-3 py-3">{product.stockTracked ? `${product.stockQuantity} unit` : "Tidak dilacak"}</td><td className="px-3 py-3">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
