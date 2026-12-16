@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingBag, Menu, X, User, Search, ChevronDown } from "lucide-react";
+import { ShoppingBag, Menu, X, User, Search } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,6 @@ export function Navbar({ transparent }: NavbarProps) {
   const pathname = usePathname();
   const { totalItems, isLoaded, openCart } = useCart();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [currency, setCurrency] = useState("IDR");
   const [scrolled, setScrolled] = useState(false);
 
   // Jika transparent tidak di-pass, otomatis transparan hanya di homepage "/"
@@ -35,7 +34,6 @@ export function Navbar({ transparent }: NavbarProps) {
     { name: "Katalog", href: "/katalog" },
     { name: "Dekorasi", href: "/katalog?kategori=Pernikahan" },
     { name: "Tentang Kami", href: "/tentang" },
-    { name: "Kontak", href: "/tentang#kontak" },
   ];
 
   const isActive = (href: string) => {
@@ -86,31 +84,16 @@ export function Navbar({ transparent }: NavbarProps) {
             })}
           </nav>
 
-          {/* SISI KANAN: Currency (IDR), Search, User, Cart */}
+          {/* SISI KANAN: Bahasa, Search, User, Cart */}
           <div className="flex items-center gap-4 sm:gap-6">
-            {/* Dropdown Mata Uang */}
-            <div className="relative hidden sm:inline-flex items-center">
-              <select
-                aria-label="Pilih Mata Uang"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className={cn(
-                  "bg-transparent text-xs tracking-widest uppercase pr-4 cursor-pointer focus:outline-none appearance-none font-light",
-                  isTransparent ? "text-white" : "text-plum-900"
-                )}
-              >
-                <option value="IDR" className="text-black bg-white">
-                  IDR
-                </option>
-                <option value="USD" className="text-black bg-white">
-                  USD
-                </option>
-                <option value="SGD" className="text-black bg-white">
-                  SGD
-                </option>
-              </select>
-              <ChevronDown className="w-3 h-3 absolute right-0 pointer-events-none opacity-70" />
-            </div>
+            <span
+              className="inline-flex h-8 min-w-8 items-center justify-center text-lg leading-none"
+              role="img"
+              aria-label="Bahasa Indonesia"
+              title="Bahasa Indonesia"
+            >
+              🇮🇩
+            </span>
 
             {/* Ikon Search */}
             <Link
@@ -192,22 +175,6 @@ export function Navbar({ transparent }: NavbarProps) {
                 </Link>
               );
             })}
-
-            <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-              <span className="text-xs uppercase tracking-widest opacity-70">
-                Mata Uang
-              </span>
-              <select
-                aria-label="Pilih Mata Uang Mobile"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="bg-transparent text-xs tracking-widest uppercase cursor-pointer focus:outline-none"
-              >
-                <option value="IDR" className="text-black bg-white">IDR</option>
-                <option value="USD" className="text-black bg-white">USD</option>
-                <option value="SGD" className="text-black bg-white">SGD</option>
-              </select>
-            </div>
 
             <Link
               href="/dashboard"
