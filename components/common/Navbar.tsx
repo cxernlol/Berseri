@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ShoppingBag, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
+import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -178,10 +178,10 @@ export function Navbar({ transparent }: NavbarProps) {
               </button>
               {accountMenuOpen ? (
                 <div role="menu" className="absolute right-0 top-full z-[60] mt-3 w-52 overflow-hidden rounded-2xl border border-plum-100 bg-white p-1.5 text-plum-900 shadow-xl">
-                  <Link href="/dashboard" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
-                    <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Kelola Profil
+                  <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Pengaturan akun
                   </Link>
-                  <Link href="/dashboard#orders-heading" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                  <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
                   </Link>
                   <div className="my-1 border-t border-plum-100" />
@@ -203,7 +203,7 @@ export function Navbar({ transparent }: NavbarProps) {
               className="relative p-1 hover:opacity-75 transition-opacity cursor-pointer"
               aria-label="Buka Keranjang Belanja"
             >
-              <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
+              <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
               {isLoaded && totalItems > 0 && (
                 <span className="absolute -top-1.5 -right-2 bg-plum-600 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                   {totalItems}

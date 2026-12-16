@@ -18,6 +18,10 @@ export default function LoginPage() {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const requestedReturnTo = searchParams.get("returnTo");
+  const returnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") && !requestedReturnTo.includes("\\")
+    ? requestedReturnTo
+    : "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -38,7 +42,7 @@ function LoginForm() {
       provider: "email",
     });
     if (loginError) console.error("Failed to record login history");
-    router.replace("/dashboard");
+    router.replace(returnTo);
     router.refresh();
   }
 
@@ -46,7 +50,7 @@ function LoginForm() {
     setError("");
     const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnTo)}` },
     });
     if (error) setError(error.message);
   }

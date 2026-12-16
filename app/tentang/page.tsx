@@ -1,12 +1,13 @@
 import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Star,
   Sparkles,
   Heart,
   ShieldCheck,
   Users,
-  MessageCircle,
+  ArrowRight,
 } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
@@ -83,8 +84,7 @@ export default function AboutPage() {
               </h2>
               <div className="space-y-3 text-sm text-plum-800/80 leading-relaxed">
                 <p>
-                  Kembang Berseri dimulai dari kecintaan seorang florist muda
-                  bernama <span className="font-bold text-plum-900">Sari</span> terhadap bunga.
+                  Kembang Berseri dimulai dari kecintaan seorang florist muda bernama Sari terhadap bunga.
                   Di sudut kecil Bandung, ia mulai merangkai buket untuk teman-temannya
                   yang akan wisuda, ulang tahun, dan perayaan lainnya.
                 </p>
@@ -255,19 +255,11 @@ export default function AboutPage() {
               Siap Memulai Momen Indahmu?
             </h2>
             <p className="text-sm text-plum-800/80">
-              Hubungi kami dan biarkan florist kami membantu merangkai buket sempurna untuk orang tersayangmu.
+              Temukan buket yang tepat untuk momen istimewa dan orang tersayang.
             </p>
-            <div>
-              <a
-                href="https://wa.me/6281234567890?text=Halo%20Florist%20Kembang%20Berseri%2C%20saya%20ingin%20konsultasi%20pesanan%20bunga"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-sm shadow-md transition-all active:scale-98"
-              >
-                <MessageCircle className="w-4 h-4 text-emerald-400" />
-                <span>Hubungi Kami via WhatsApp</span>
-              </a>
-            </div>
+            <Link href="/katalog" className="inline-flex items-center gap-2 rounded-full bg-plum-600 px-8 py-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-plum-700">
+              Jelajahi katalog <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
           </div>
         </section>
       </main>

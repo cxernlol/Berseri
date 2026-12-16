@@ -40,7 +40,7 @@ export const HERO_SLIDES: SlideData[] = [
     subtitle: "PENGIRIMAN HARI YANG SAMA BANDUNG & SEKITARNYA",
     title: "Ungkapkan Perasaan Terdalammu",
     buttonText: "PESAN CUSTOM",
-    buttonLink: "https://wa.me/6281234567890?text=Halo%20Kembang%20Berseri%2C%20saya%20ingin%20pesan%20bunga%20custom",
+    buttonLink: "/katalog",
     image: "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=1920&q=85",
     alt: "Ungkapkan Perasaan Terdalammu",
   },

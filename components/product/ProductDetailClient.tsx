@@ -2,11 +2,9 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import {
   Star,
-  ShoppingBag,
-  MessageCircle,
+  ShoppingCart,
   Plus,
   Minus,
   CheckCircle2,
@@ -24,8 +22,7 @@ interface ProductDetailClientProps {
 }
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
-  const router = useRouter();
-  const { addToCart, closeCart } = useCart();
+  const { addToCart } = useCart();
   const { showToast } = useToast();
 
   const [quantity, setQuantity] = useState(1);
@@ -50,15 +47,6 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       `${quantity}x "${product.nama}" berhasil ditambahkan ke keranjang!`,
       "success"
     );
-  };
-
-  const continueToCheckout = () => {
-    if (soldOut || (stockTracked && quantity > stockQuantity) || !addToCart(product, quantity, catatan)) {
-      showToast("Stok produk tidak mencukupi.", "error");
-      return;
-    }
-    closeCart();
-    router.push("/checkout");
   };
 
   return (
@@ -319,20 +307,11 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               disabled={soldOut}
               className="flex-1 py-3 px-6 rounded-full bg-plum-600 hover:bg-plum-700 disabled:cursor-not-allowed disabled:opacity-50 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingCart className="w-4 h-4" />
               <span>{soldOut ? "Stok Habis" : "Tambah ke Keranjang"}</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={continueToCheckout}
-            disabled={soldOut}
-            className="w-full cursor-pointer py-3 px-6 rounded-full bg-white hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 text-emerald-700 border border-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-all"
-          >
-            <MessageCircle className="w-4 h-4 text-emerald-600" />
-            <span>Lanjutkan ke checkout</span>
-          </button>
         </div>
       </div>
     </div>

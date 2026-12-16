@@ -66,14 +66,6 @@ export function Footer() {
                   Tentang Kami
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/keranjang"
-                  className="hover:text-white transition-colors"
-                >
-                  Keranjang
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -143,9 +135,7 @@ export function Footer() {
               <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
                 <a
-                  href="https://wa.me/6281234567890"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="tel:+6281234567890"
                   className="hover:text-white transition-colors"
                 >
                   +62 812-3456-7890

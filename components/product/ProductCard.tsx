@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Star, ShoppingBag, Heart } from "lucide-react";
+import { Star, ShoppingCart, Heart } from "lucide-react";
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
 import { useCart } from "@/context/CartContext";
@@ -147,7 +147,7 @@ export function ProductCard({ product }: ProductCardProps) {
                 aria-label={`Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"
               >
-                <ShoppingBag className="w-4 h-4" />
+                <ShoppingCart className="w-4 h-4" />
               </motion.button>
             </div>
           </div>
