@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag } from "lucide-react";
+import { X, Trash2, Plus, Minus, ArrowRight, ShoppingCart } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
@@ -71,7 +71,7 @@ export function CartDrawer() {
             <div className="p-4 sm:p-5 border-b border-plum-100 flex items-center justify-between bg-pastel-bg/80">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-full bg-pastel-pink text-plum-900">
-                  <ShoppingBag className="w-5 h-5" />
+                  <ShoppingCart className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-plum-900">
