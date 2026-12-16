@@ -216,9 +216,9 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   return (
     <>
       {view === "overview" && overview ? <>
-      <section id="ringkasan" aria-labelledby="overview-title">
+      <section id="ringkasan" aria-label="Ringkasan toko">
         <div className="mb-5 flex items-end justify-between gap-3">
-          <div><h2 id="overview-title" className="text-lg font-bold">Ringkasan toko</h2><p className="mt-1 text-xs text-plum-800/55">Performa dan aktivitas terbaru dari Supabase.</p></div>
+          <p className="text-xs text-plum-800/55">Performa dan aktivitas terbaru dari Supabase.</p>
           <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-[10px] font-bold text-emerald-800">Data tersinkron</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
