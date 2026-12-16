@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 
 type Language = "id" | "en";
 
@@ -16,7 +16,6 @@ const translations: Record<string, string> = {
   Logout: "Log out",
   "Tambah foto": "Add photo",
   "Ubah foto": "Change photo",
-  Hapus: "Remove",
   "Mengunggah...": "Uploading...",
   "JPG, PNG, WebP · maks. 2 MB": "JPG, PNG, WebP · max. 2 MB",
   "Pilih JPG, PNG, atau WebP dengan ukuran maksimal 2 MB.": "Choose a JPG, PNG, or WebP image up to 2 MB.",
@@ -408,7 +407,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const savedLanguage = window.localStorage.getItem("berseri-language");
-    if (savedLanguage === "en" || savedLanguage === "id") setLanguageState(savedLanguage);
+    if (savedLanguage === "en" || savedLanguage === "id") {
+      startTransition(() => setLanguageState(savedLanguage));
+    }
   }, []);
 
   useEffect(() => {

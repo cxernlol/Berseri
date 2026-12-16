@@ -10,15 +10,16 @@ const maxSize = 2 * 1024 * 1024;
 
 export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { username: string; avatarPath: string | null; fallbackUrl: string | null }) {
   const [path, setPath] = useState(avatarPath);
-  const [imageUrl, setImageUrl] = useState(fallbackUrl);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const imageUrl = path ? signedUrl : fallbackUrl;
   const [busy, setBusy] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
-    if (!path) { setImageUrl(fallbackUrl); return; }
+    if (!path) return;
     let active = true;
     const refreshUrl = () => createSupabaseBrowserClient().storage.from(bucket).createSignedUrl(path, 3600).then(({ data }) => {
-      if (active) setImageUrl(data?.signedUrl ?? fallbackUrl);
+      if (active) setSignedUrl(data?.signedUrl ?? null);
     });
     void refreshUrl();
     const timer = window.setInterval(refreshUrl, 50 * 60 * 1000);
@@ -50,6 +51,7 @@ export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { use
       return;
     }
     if (path?.startsWith(`${user.id}/`)) await supabase.storage.from(bucket).remove([path]);
+    setSignedUrl(null);
     setPath(newPath);
     setBusy(false);
     showToast("Foto profil berhasil diperbarui.", "success");
@@ -64,6 +66,7 @@ export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { use
     const { error } = await supabase.auth.updateUser({ data: { avatar_path: null } });
     if (error) { setBusy(false); showToast("Foto profil gagal dihapus. Coba lagi.", "error"); return; }
     const oldPath = path;
+    setSignedUrl(null);
     setPath(null);
     if (oldPath.startsWith(`${user.id}/`)) await supabase.storage.from(bucket).remove([oldPath]);
     setBusy(false);
