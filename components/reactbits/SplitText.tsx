@@ -24,10 +24,10 @@ export function SplitText({ text, className = "", delay = 0.005 }: SplitTextProp
           {word.split("").map((char, charIndex) => (
             <motion.span
               key={charIndex}
-              initial={{ opacity: 0, scale: 0 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{
-                duration: 0.16,
+                duration: 0.24,
                 delay: (wordIndex * word.length + charIndex) * Math.min(delay, 0.005),
                 ease: [0.22, 1, 0.36, 1],
               }}

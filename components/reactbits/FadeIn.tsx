@@ -16,16 +16,16 @@ export function FadeIn({
   delay = 0,
   direction = "up",
   className = "",
-  duration = 0.18,
+  duration = 0.32,
 }: FadeInProps) {
   // ponytail: drop useReducedMotion early return to prevent SSR/client hydration mismatch. Motion handles reduced motion internally.
   const offset = 16;
   const initialVariants = {
-    up: { opacity: 0, scale: 0, y: offset },
-    down: { opacity: 0, scale: 0, y: -offset },
-    left: { opacity: 0, scale: 0, x: offset },
-    right: { opacity: 0, scale: 0, x: -offset },
-    none: { opacity: 0, scale: 0 },
+    up: { opacity: 0, scale: 0.98, y: offset },
+    down: { opacity: 0, scale: 0.98, y: -offset },
+    left: { opacity: 0, scale: 0.98, x: offset },
+    right: { opacity: 0, scale: 0.98, x: -offset },
+    none: { opacity: 0, scale: 0.98 },
   };
 
   return (
