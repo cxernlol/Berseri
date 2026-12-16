@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${jakarta.variable} ${greatVibes.variable} scroll-smooth antialiased`}
+      className={`${jakarta.variable} ${greatVibes.variable} antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-pastel-bg text-plum-900">
         <CartProvider>
