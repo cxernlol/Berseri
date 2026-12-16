@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="alert"
-            className="pointer-events-auto flex items-center justify-between gap-3 bg-plum-900 text-white px-4 py-3 rounded-xl shadow-lg border border-plum-700/50 backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
+            className="pointer-events-auto flex items-center justify-between gap-3 bg-plum-900 text-white px-4 py-3 rounded-xl shadow-lg border border-plum-700/50 backdrop-blur-md animate-scale-in"
           >
             <div className="flex items-center gap-2.5 text-sm font-medium">
               {toast.type === "success" ? (

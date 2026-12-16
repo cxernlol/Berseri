@@ -240,7 +240,7 @@ export default function AboutPage() {
                     alt={`Galeri Karya ${idx + 1}`}
                     fill
                     sizes="(max-width: 768px) 50vw, 20vw"
-                    className="object-cover group-hover:scale-110 transition-transform duration-500"
+                    className="object-cover group-hover:scale-110 transition-transform duration-200"
                   />
                 </div>
               ))}

@@ -5,6 +5,7 @@ import { CartProvider } from "@/context/CartContext";
 import { ToastProvider } from "@/components/ui/Toast";
 import { PetalCanvas } from "@/components/reactbits/PetalCanvas";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { LanguageProvider } from "@/components/language/LanguageProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -39,9 +40,11 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col bg-pastel-bg text-plum-900">
         <CartProvider>
           <ToastProvider>
-            <PetalCanvas />
-            {children}
-            <CartDrawer />
+            <LanguageProvider>
+              <PetalCanvas />
+              {children}
+              <CartDrawer />
+            </LanguageProvider>
           </ToastProvider>
         </CartProvider>
       </body>

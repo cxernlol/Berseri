@@ -53,13 +53,13 @@ export function SpotlightCard({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={cn(
-        "relative rounded-2xl border border-plum-100 bg-white overflow-hidden transition-all duration-300 shadow-sm hover:shadow-md",
+        "relative rounded-2xl border border-plum-100 bg-white overflow-hidden transition-all duration-200 shadow-sm hover:shadow-md",
         className
       )}
       {...props}
     >
       <div
-        className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300"
+        className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-200"
         style={{
           opacity,
           background: `radial-gradient(400px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 70%)`,

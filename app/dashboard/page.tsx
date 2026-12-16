@@ -5,6 +5,7 @@ import { ArrowRight, BadgeCheck, Package, ShoppingBag } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
+import { ProfileAvatarEditor } from "@/components/auth/ProfileAvatarEditor";
 import { AccountSettings } from "@/components/auth/AccountSettings";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -36,9 +37,13 @@ async function DashboardContent() {
     ? user.user_metadata.username
     : user.email?.split("@")[0] ?? "Pengguna";
   const phone = typeof user.user_metadata.phone === "string" ? user.user_metadata.phone : "";
+  const avatarPath = typeof user.user_metadata.avatar_path === "string" ? user.user_metadata.avatar_path : null;
+  const fallbackAvatarUrl = typeof user.user_metadata.avatar_url === "string" && user.user_metadata.avatar_url.startsWith("https://")
+    ? user.user_metadata.avatar_url
+    : null;
   const { data: orders, error: ordersError } = await supabase
     .from("orders")
-    .select("id, order_number, status, total_amount, created_at, order_items(product_name, quantity)")
+    .select("id, order_number, status, total_amount, created_at, order_items(product_name, product_slug, quantity)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(10);
@@ -60,9 +65,7 @@ async function DashboardContent() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside aria-labelledby="profile-heading" className="rounded-3xl border border-plum-100 bg-white p-6 text-center shadow-sm sm:p-8">
-          <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-plum-200 bg-pastel-bg text-3xl font-bold uppercase text-plum-700">
-            {username.slice(0, 1)}
-          </span>
+          <ProfileAvatarEditor username={username} avatarPath={avatarPath} fallbackUrl={fallbackAvatarUrl} />
           <h2 id="profile-heading" className="mt-4 break-words text-lg font-bold text-plum-900">@{username}</h2>
           <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
           <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-plum-800/70">
@@ -86,17 +89,34 @@ async function DashboardContent() {
         {ordersError ? (
           <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-7 text-center text-sm text-amber-900">Riwayat pesanan belum dapat dimuat. Silakan coba lagi nanti.</p>
         ) : orders?.length ? (
-          <ul className="divide-y divide-plum-100">
+          <ul className="space-y-3">
             {orders.map((order) => (
-              <li key={order.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p>
-                  <p className="mt-1 text-xs text-plum-800/60">{new Date(order.created_at).toLocaleDateString("id-ID")} · {order.order_items?.length ?? 0} jenis produk</p>
+              <li key={order.id} className="rounded-2xl border border-plum-100 bg-pastel-bg/60 p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p>
+                    <p className="mt-1 text-xs text-plum-800/60">{new Date(order.created_at).toLocaleDateString("id-ID")} · {order.order_items?.length ?? 0} jenis produk</p>
+                  </div>
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <span className="rounded-full bg-pastel-pink px-3 py-1.5 text-[10px] font-bold text-plum-700">{order.status.replaceAll("_", " ")}</span>
+                    <span className="text-sm font-bold text-plum-900">{formatRupiah(order.total_amount)}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="rounded-full bg-pastel-pink px-3 py-1.5 text-[10px] font-bold text-plum-700">{order.status.replaceAll("_", " ")}</span>
-                  <span className="text-sm font-bold text-plum-900">{formatRupiah(order.total_amount)}</span>
-                </div>
+                {order.order_items?.length ? (
+                  <ul className="mt-3 divide-y divide-plum-100 border-t border-plum-100">
+                    {order.order_items.map((item, index) => (
+                      <li key={`${order.id}-${item.product_slug}-${index}`} className="py-3">
+                        <Link
+                          href={`/katalog/${item.product_slug}`}
+                          className="flex items-center justify-between gap-4 text-sm font-semibold text-plum-800 transition-colors hover:text-plum-600"
+                        >
+                          <span className="min-w-0 truncate">{item.product_name}</span>
+                          <span className="shrink-0 text-xs font-medium text-plum-800/60">{item.quantity}× · Lihat detail</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             ))}
           </ul>

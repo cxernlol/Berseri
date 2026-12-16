@@ -64,7 +64,7 @@ export function TiltCard({
     >
       {/* Dynamic light reflection glare */}
       <div
-        className="pointer-events-none absolute inset-0 z-20 rounded-2xl transition-opacity duration-300"
+        className="pointer-events-none absolute inset-0 z-20 rounded-2xl transition-opacity duration-200"
         style={{
           opacity: glare.opacity,
           background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.8), transparent 60%)`,
