@@ -74,7 +74,7 @@ type AdminOverview = {
   activeProductCount: number;
   customerCount: number;
   pendingOrderCount: number;
-  charts: Record<"daily" | "weekly" | "monthly", { label: string; count: number }[]>;
+  charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number }[]>;
 };
 
 export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview }: {
@@ -328,10 +328,10 @@ function Metric({ title, value, note, icon: Icon }: { title: string; value: numb
   return <article className="rounded-2xl border border-plum-100 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-plum-800/60">{title}</span><Icon aria-hidden="true" className="h-4 w-4 text-plum-500" /></div><p className="mt-3 text-2xl font-bold">{value}</p><p className="mt-1 text-[10px] text-plum-800/50">{note}</p></article>;
 }
 
-function OrderChart({ values }: { values: { label: string; count: number }[] }) {
+function OrderChart({ values }: { values: { label: string; detail: string; count: number }[] }) {
   const max = Math.max(1, ...values.map((value) => value.count));
   const showValues = values.length === 7;
-  return <div className="grid h-48 items-end gap-1 border-b border-plum-100 px-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>{values.map((value, index) => <div key={`${value.label}-${index}`} aria-label={`${value.label || `Periode ${index + 1}`}: ${value.count} pesanan`} className="flex h-full min-w-0 flex-col items-center justify-end gap-2"><span className="text-[9px] font-semibold text-plum-700">{showValues ? value.count : ""}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height] duration-300 ease-out" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/55 sm:text-[10px]">{value.label}</span></div>)}</div>;
+  return <div className="grid h-48 items-end gap-1 border-b border-plum-100 px-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>{values.map((value, index) => <div key={`${value.label}-${index}`} title={`${value.detail}: ${value.count} pesanan`} aria-label={`${value.detail}: ${value.count} pesanan`} className="flex h-full min-w-0 cursor-help flex-col items-center justify-end gap-2"><span className="text-[9px] font-semibold text-plum-700">{showValues ? value.count : ""}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height] duration-300 ease-out" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/55 sm:text-[10px]">{value.label}</span></div>)}</div>;
 }
 
 function EmptyState({ text }: { text: string }) {
