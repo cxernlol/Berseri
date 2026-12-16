@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
-import { getProductBySlug, getAllProducts } from "@/lib/products-server";
+import { getAllProducts } from "@/lib/products-server";
 import { PRODUCTS } from "@/data/products";
 import { ProductDetailClient } from "@/components/product/ProductDetailClient";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -23,7 +23,8 @@ export async function generateMetadata({
 }) {
   await connection();
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const allProducts = await getAllProducts();
+  const product = allProducts.find((item) => item.slug === slug) ?? null;
 
   if (!product) {
     return {
@@ -52,13 +53,13 @@ async function ProductDetailContent({
 }) {
   await connection();
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const allProducts = await getAllProducts();
+  const product = allProducts.find((item) => item.slug === slug) ?? null;
 
   if (!product) {
     notFound();
   }
 
-  const allProducts = await getAllProducts();
   const relatedProducts = allProducts
     .filter((p) => p.slug !== product.slug)
     .slice(0, 4);
