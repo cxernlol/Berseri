@@ -6,7 +6,7 @@ import { Boxes, Flower2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 
-export function AdminShell({ email, children }: { email: string; children: React.ReactNode }) {
+export function AdminShell({ email, sidebarContent, children }: { email: string; sidebarContent?: React.ReactNode; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -24,6 +24,7 @@ export function AdminShell({ email, children }: { email: string; children: React
             </button>
           </div>
           <AdminNavigation collapsed={collapsed} />
+          {!collapsed && sidebarContent ? <div className="mt-6">{sidebarContent}</div> : null}
           <div className={`mt-auto rounded-2xl bg-pastel-bg ${collapsed ? "p-2" : "p-4"}`}>
             {!collapsed ? <>
               <div className="mb-4 border-b border-plum-100 pb-4">

@@ -78,6 +78,19 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   }));
 }
 
+export async function loadAdminSidebarSummary() {
+  const db = createSupabaseAdminClient();
+  const [pendingOrders, outOfStockProducts] = await Promise.all([
+    db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
+    db.from("products").select("id", { count: "exact", head: true }).eq("is_active", true).eq("stock_tracked", true).eq("stock_quantity", 0),
+  ]);
+  if (pendingOrders.error || outOfStockProducts.error) throw pendingOrders.error ?? outOfStockProducts.error;
+  return {
+    pendingOrders: pendingOrders.count ?? 0,
+    outOfStockProducts: outOfStockProducts.count ?? 0,
+  };
+}
+
 export async function loadAdminOverview() {
   await connection();
   const db = createSupabaseAdminClient();
@@ -111,8 +124,11 @@ export async function loadAdminOverview() {
   }
   const chartDaily = byHour.map((count, index) => {
     const hour = new Date(dailyStart.getTime() + index * 60 * 60 * 1000);
+    const nextHour = new Date(hour.getTime() + 60 * 60 * 1000);
+    const formatHour = (date: Date) => date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
     return {
       label: index % 6 === 0 ? hour.toLocaleTimeString("id-ID", { hour: "2-digit", timeZone: "Asia/Jakarta" }) : "",
+      detail: `${formatHour(hour)}–${formatHour(nextHour)} WIB`,
       count,
     };
   });
@@ -124,6 +140,7 @@ export async function loadAdminOverview() {
     const key = day.toISOString().slice(0, 10);
     return {
       label: day.toLocaleDateString("id-ID", { weekday: "short", timeZone: "UTC" }),
+      detail: day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
       count: byDay.get(key) ?? 0,
     };
   });
@@ -132,6 +149,7 @@ export async function loadAdminOverview() {
     day.setUTCDate(day.getUTCDate() + index);
     return {
       label: index % 5 === 0 || index === 29 ? String(day.getUTCDate()) : "",
+      detail: day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
       count: byDay.get(day.toISOString().slice(0, 10)) ?? 0,
     };
   });
