@@ -25,6 +25,8 @@ export type ProductInput = {
   stockTracked: boolean;
 };
 
+export type CustomerInput = { id: string; name: string; phone: string; email: string };
+
 const categories: ProductCategory[] = ["Anniversary", "Ulang Tahun", "Wisuda", "Pernikahan", "Bela Sungkawa", "Ucapan"];
 
 async function getAdminDb() {
@@ -112,6 +114,35 @@ export async function setProductActive(id: string, active: boolean): Promise<Adm
     if (error) return { success: false, message: "Status produk gagal diperbarui." };
     invalidateStorefront();
     return { success: true, message: active ? "Produk diaktifkan." : "Produk dinonaktifkan dan disembunyikan dari katalog." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}
+
+export async function saveCustomer(input: CustomerInput): Promise<AdminActionResult> {
+  try {
+    const name = input.name.trim();
+    const phone = input.phone.trim();
+    const normalizedPhone = phone.replace(/\D/g, "");
+    const email = input.email.trim().toLowerCase();
+    if (name.length < 2 || name.length > 120 || normalizedPhone.length < 8 || normalizedPhone.length > 20) {
+      return { success: false, message: "Nama atau nomor telepon pelanggan tidak valid." };
+    }
+    if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      return { success: false, message: "Alamat email pelanggan tidak valid." };
+    }
+    const db = await getAdminDb();
+    const { error } = await db.from("customers").update({
+      full_name: name,
+      phone,
+      phone_normalized: normalizedPhone,
+      email: email || null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", input.id);
+    if (error) return { success: false, message: error.code === "23505" ? "Nomor telepon sudah digunakan pelanggan lain." : "Profil pelanggan gagal diperbarui." };
+    revalidatePath("/admin/pelanggan");
+    revalidatePath("/admin/pesanan");
+    return { success: true, message: "Profil pelanggan diperbarui." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
