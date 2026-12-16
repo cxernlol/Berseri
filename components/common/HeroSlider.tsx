@@ -83,7 +83,7 @@ export function HeroSlider({
         return (
           <div
             key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-200 ease-in-out ${
+            className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
               isActive ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
             }`}
           >

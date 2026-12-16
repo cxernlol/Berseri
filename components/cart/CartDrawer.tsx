@@ -49,7 +49,7 @@ export function CartDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
+            transition={{ duration: 0.2 }}
             onClick={closeCart}
             aria-label="Tutup keranjang"
             className="fixed inset-0 bg-black/40 backdrop-blur-xs cursor-pointer"
@@ -57,10 +57,10 @@ export function CartDrawer() {
 
           {/* Panel Sidebar Kanan */}
           <motion.aside
-            initial={{ opacity: 0, scale: 0 }}
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0 }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             style={{ originX: 1, originY: 0.5 }}
             className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-plum-100"
             role="dialog"
