@@ -5,6 +5,19 @@ import { Download } from "lucide-react";
 import type { AdminOrder } from "@/components/admin/AdminWorkspace";
 import { formatRupiah } from "@/lib/utils";
 
+const orderStatusDisplay: Record<string, { label: string; className: string }> = {
+  pending_confirmation: { label: "Menunggu konfirmasi", className: "bg-amber-100 text-amber-900" },
+  confirmed: { label: "Dikonfirmasi", className: "bg-emerald-100 text-emerald-900" },
+  preparing: { label: "Disiapkan", className: "bg-sky-100 text-sky-900" },
+  completed: { label: "Selesai", className: "bg-emerald-100 text-emerald-900" },
+  cancelled: { label: "Dibatalkan", className: "bg-red-100 text-red-900" },
+  failed: { label: "Gagal", className: "bg-red-100 text-red-900" },
+};
+
+function reportPaymentStatus(order: AdminOrder) {
+  return order.status === "cancelled" && order.paymentStatus === "unpaid" ? "failed" : order.paymentStatus;
+}
+
 function csvCell(value: string | number) {
   const s = String(value).replace(/"/g, '""');
   return /[",\n]/.test(s) ? `"${s}"` : s;
@@ -33,14 +46,14 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
   const avgOrder = paidOrders.length ? Math.round(totalRevenue / paidOrders.length) : 0;
 
   const exportExcel = () => {
-    const header = ["No Pesanan", "Tanggal", "Pelanggan", "Metode Bayar", "Status Bayar", "Status Pesanan", "Total (IDR)"];
+    const header = ["No Pesanan", "Tanggal", "Nama Pemesan", "Metode Bayar", "Status Bayar", "Status Pesanan", "Total (IDR)"];
     const rows = filtered.map((o) => [
       o.orderNumber,
       o.createdAt.slice(0, 10),
       o.customerName,
       o.paymentMethod,
-      o.paymentStatus,
-      o.status,
+      reportPaymentStatus(o),
+      orderStatusDisplay[o.status]?.label ?? o.status,
       o.total,
     ]);
     const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
@@ -113,11 +126,11 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
           <p className="mt-1 text-xl font-extrabold text-plum-900 tabular-nums">{filtered.length}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
-          <p className="text-xs text-plum-800/60">Transaksi Lunas</p>
+          <p className="text-xs text-plum-800/60">Transaksi Berhasil</p>
           <p className="mt-1 text-xl font-extrabold text-emerald-700 tabular-nums">{paidOrders.length}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
-          <p className="text-xs text-plum-800/60">Total Omzet (Lunas)</p>
+          <p className="text-xs text-plum-800/60">Total Omzet (Berhasil)</p>
           <p className="mt-1 text-xl font-extrabold text-plum-900 tabular-nums">{formatRupiah(totalRevenue)}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
@@ -135,7 +148,7 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
               <tr>
                 <th className="px-3 py-2.5">No. Pesanan</th>
                 <th className="px-3 py-2.5">Tanggal</th>
-                <th className="px-3 py-2.5">Pelanggan</th>
+                <th className="px-3 py-2.5">Nama Pemesan</th>
                 <th className="px-3 py-2.5">Metode</th>
                 <th className="px-3 py-2.5">Pembayaran</th>
                 <th className="px-3 py-2.5">Status</th>
@@ -150,11 +163,11 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
                   <td className="px-3 py-2.5 font-semibold text-plum-900">{o.customerName}</td>
                   <td className="px-3 py-2.5 uppercase text-plum-800/80">{o.paymentMethod.replace("_", " ")}</td>
                   <td className="px-3 py-2.5">
-                    <span className={`font-semibold ${o.paymentStatus === "paid" ? "text-emerald-800" : o.paymentStatus === "failed" ? "text-red-800" : o.paymentStatus === "unpaid" ? "text-amber-800" : "text-slate-700"}`}>
-                      {{ paid: "Dibayar", unpaid: "Belum dibayar", failed: "Gagal", refunded: "Dikembalikan" }[o.paymentStatus]}
+                    <span className={`font-semibold ${reportPaymentStatus(o) === "paid" ? "text-emerald-800" : reportPaymentStatus(o) === "failed" ? "text-red-800" : reportPaymentStatus(o) === "unpaid" ? "text-amber-800" : "text-slate-700"}`}>
+                      {{ paid: "Dibayar", unpaid: "Belum dibayar", failed: "Gagal", refunded: "Dikembalikan" }[reportPaymentStatus(o)]}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-plum-800/80">{o.status}</td>
+                  <td className="px-3 py-2.5"><span className={`inline-flex rounded-full px-2.5 py-1 font-semibold ${orderStatusDisplay[o.status]?.className ?? "bg-slate-100 text-slate-800"}`}>{orderStatusDisplay[o.status]?.label ?? o.status}</span></td>
                   <td className="px-3 py-2.5 text-right font-bold text-plum-900 tabular-nums">
                     {formatRupiah(o.total)}
                   </td>

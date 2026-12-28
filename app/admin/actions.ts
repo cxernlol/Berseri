@@ -46,25 +46,6 @@ function invalidateStorefront() {
   revalidatePath("/katalog/[slug]", "page");
 }
 
-export async function saveProductStock(id: string, quantity: number): Promise<AdminActionResult> {
-  if (!id || !Number.isInteger(quantity) || quantity < 0 || quantity > 999_999) {
-    return { success: false, message: "Jumlah stok harus berupa angka antara 0 dan 999.999." };
-  }
-  try {
-    const db = await getAdminDb();
-    const { data, error } = await db.from("products")
-      .update({ stock_quantity: quantity, stock_tracked: true, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .select("id")
-      .maybeSingle();
-    if (error || !data) return { success: false, message: "Stok gagal diperbarui di Supabase." };
-    invalidateStorefront();
-    return { success: true, message: "Stok tersimpan dan katalog sudah diperbarui." };
-  } catch {
-    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
-  }
-}
-
 export async function saveProduct(input: ProductInput): Promise<AdminActionResult> {
   try {
     const name = input.nama.trim();
