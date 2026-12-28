@@ -105,21 +105,34 @@ export async function loadAdminOverview() {
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
     db.from("admin_users").select("email", { count: "exact", head: true }),
     db.from("user_logins").select("id", { count: "exact", head: true }),
-    db.from("orders").select("created_at").gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString()),
+    db.from("orders").select("created_at, status, items:order_items(quantity, stock_reserved)").gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString()),
   ]);
   const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, admins.error, logins.error, trend.error].find(Boolean);
   if (error) throw error;
 
   const byDay = new Map<string, number>();
+  const soldByDay = new Map<string, number>();
+  const stockReducedByDay = new Map<string, number>();
   const byHour = Array.from({ length: 24 }, () => 0);
+  const soldByHour = Array.from({ length: 24 }, () => 0);
+  const stockReducedByHour = Array.from({ length: 24 }, () => 0);
   const dailyStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   for (const order of trend.data ?? []) {
     const createdAt = new Date(order.created_at);
     const day = createdAt.toISOString().slice(0, 10);
+    const items = order.items ?? [];
+    const soldQuantity = order.status === "cancelled" || order.status === "failed"
+      ? 0
+      : items.reduce((sum, item) => sum + item.quantity, 0);
+    const stockReduced = items.reduce((sum, item) => sum + (item.stock_reserved ? item.quantity : 0), 0);
     byDay.set(day, (byDay.get(day) ?? 0) + 1);
+    soldByDay.set(day, (soldByDay.get(day) ?? 0) + soldQuantity);
+    stockReducedByDay.set(day, (stockReducedByDay.get(day) ?? 0) + stockReduced);
     if (createdAt >= dailyStart && createdAt < now) {
       const hour = Math.floor((createdAt.getTime() - dailyStart.getTime()) / (60 * 60 * 1000));
       byHour[hour] += 1;
+      soldByHour[hour] += soldQuantity;
+      stockReducedByHour[hour] += stockReduced;
     }
   }
   const chartDaily = byHour.map((count, index) => {
@@ -130,6 +143,8 @@ export async function loadAdminOverview() {
       label: index % 6 === 0 ? hour.toLocaleTimeString("id-ID", { hour: "2-digit", timeZone: "Asia/Jakarta" }) : "",
       detail: `${formatHour(hour)}–${formatHour(nextHour)} WIB`,
       count,
+      productCount: soldByHour[index],
+      stockReducedCount: stockReducedByHour[index],
     };
   });
   const weekStart = new Date(tomorrow);
@@ -142,6 +157,8 @@ export async function loadAdminOverview() {
       label: day.toLocaleDateString("id-ID", { weekday: "short", timeZone: "UTC" }),
       detail: day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
       count: byDay.get(key) ?? 0,
+      productCount: soldByDay.get(key) ?? 0,
+      stockReducedCount: stockReducedByDay.get(key) ?? 0,
     };
   });
   const chartMonthly = Array.from({ length: 30 }, (_, index) => {
@@ -151,6 +168,8 @@ export async function loadAdminOverview() {
       label: index % 5 === 0 || index === 29 ? String(day.getUTCDate()) : "",
       detail: day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
       count: byDay.get(day.toISOString().slice(0, 10)) ?? 0,
+      productCount: soldByDay.get(day.toISOString().slice(0, 10)) ?? 0,
+      stockReducedCount: stockReducedByDay.get(day.toISOString().slice(0, 10)) ?? 0,
     };
   });
   return {

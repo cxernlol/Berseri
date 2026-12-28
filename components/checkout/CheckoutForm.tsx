@@ -76,9 +76,10 @@ function PaymentExpiryNotice({ expiresAt, paid, failed }: { expiresAt: string | 
   const seconds = totalSeconds % 60;
   const countdown = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
 
-  return <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[11px] text-amber-950">
-    <p className="font-semibold">Batas pembayaran: {expiryDate.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })} WIB</p>
-    {!paid && !failed ? <p aria-live="polite" className="mt-0.5">{millisecondsLeft === null ? "Menghitung waktu pembayaran…" : millisecondsLeft === 0 ? "Batas waktu tercapai. Menunggu konfirmasi status dari Midtrans." : `Sisa waktu ${countdown}`}</p> : null}
+  return <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-4 text-left text-amber-950 sm:px-5">
+    <p className="text-sm font-bold sm:text-base">Batas pembayaran</p>
+    <p className="mt-1 text-xs font-medium sm:text-sm">{expiryDate.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })} WIB</p>
+    {!paid && !failed ? <div aria-live="polite" className="mt-3 border-t border-amber-200 pt-3"><p className="text-xs font-semibold text-amber-900 sm:text-sm">Sisa waktu</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums tracking-wider sm:text-3xl">{millisecondsLeft === null ? "--:--:--" : millisecondsLeft === 0 ? "Waktu habis" : countdown}</p>{millisecondsLeft === 0 ? <p className="mt-1 text-xs">Menunggu konfirmasi status dari Midtrans.</p> : null}</div> : null}
   </div>;
 }
 
@@ -94,8 +95,6 @@ export function CheckoutForm() {
     alamatLengkap: "",
     kota: "Bandung",
     kodePos: "40123",
-    tanggalPengiriman: "",
-    waktuPengiriman: "Pagi (09.00 - 12.00 WIB)",
     metodePembayaran: "transfer_bank",
     catatanPesanan: "",
   });
@@ -258,11 +257,9 @@ export function CheckoutForm() {
             <span className="text-plum-800/70">Tujuan Pengiriman:</span>
             <span className="font-semibold text-plum-900">{form.alamatLengkap}, {form.kota}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-plum-800/70">Jadwal Kirim:</span>
-            <span className="font-semibold text-plum-900">
-              {form.tanggalPengiriman || "Hari ini"} ({form.waktuPengiriman})
-            </span>
+          <div className="flex justify-between gap-3">
+            <span className="text-plum-800/70">Estimasi persiapan:</span>
+            <span className="text-right font-semibold text-plum-900">Pre-order 3–5 hari</span>
           </div>
           <div className="flex justify-between">
             <span className="text-plum-800/70">Total Tagihan:</span>
@@ -544,33 +541,9 @@ export function CheckoutForm() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-plum-900 mb-1">
-                    Tanggal Pengiriman
-                  </label>
-                  <input
-                    type="date"
-                    value={form.tanggalPengiriman}
-                    onChange={(e) => setForm({ ...form, tanggalPengiriman: e.target.value })}
-                    className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-plum-900 mb-1">
-                    Waktu Pengiriman
-                  </label>
-                  <select
-                    value={form.waktuPengiriman}
-                    onChange={(e) => setForm({ ...form, waktuPengiriman: e.target.value })}
-                    className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                  >
-                    <option>Pagi (09.00 - 12.00 WIB)</option>
-                    <option>Siang (12.00 - 15.00 WIB)</option>
-                    <option>Sore (15.00 - 18.00 WIB)</option>
-                  </select>
-                </div>
+              <div className="rounded-xl border border-plum-100 bg-pastel-bg px-3.5 py-3 text-xs text-plum-900">
+                <p className="font-bold">Pesanan dibuat dengan sistem pre-order</p>
+                <p className="mt-1 text-plum-800">Rangkaian disiapkan dalam 3–5 hari. Tim kami akan mengatur pengiriman setelah pesanan siap.</p>
               </div>
             </div>
           </div>
@@ -644,23 +617,24 @@ export function CheckoutForm() {
               })}
             </div>
             {form.metodePembayaran === "transfer_bank" && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-[11px] font-bold text-plum-800/80">Pilih Bank VA:</span>
-                {(["bca", "bni", "bri", "permata"] as const).map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => setBank(b)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold uppercase border cursor-pointer transition-colors ${
-                      bank === b
-                        ? "bg-plum-600 text-white border-plum-600"
-                        : "bg-pastel-bg text-plum-800 border-plum-200 hover:border-plum-400"
-                    }`}
-                  >
-                    {b}
-                  </button>
-                ))}
-              </div>
+              <fieldset className="pt-1">
+                <legend className="mb-2 text-xs font-bold text-plum-900">Pilih bank virtual account</legend>
+                <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2" aria-label="Pilihan bank virtual account">
+                  {([
+                    { id: "bca", name: "BCA", detail: "Bank Central Asia" },
+                    { id: "bni", name: "BNI", detail: "Bank Negara Indonesia" },
+                    { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia" },
+                    { id: "permata", name: "Permata", detail: "PermataBank" },
+                  ] as const).map((option) => (
+                    <label key={option.id} className={`flex min-w-40 snap-start cursor-pointer items-center gap-3 rounded-2xl border px-3 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
+                      <input type="radio" name="virtualAccountBank" value={option.id} checked={bank === option.id} onChange={() => setBank(option.id)} className="accent-plum-700" />
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pastel-bg text-[11px] font-extrabold tracking-tight text-plum-800">{option.name === "Permata" ? "P" : option.name}</span>
+                      <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block truncate text-[10px] text-plum-800/70">{option.detail}</span></span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[10px] text-plum-800/70">Geser untuk melihat bank lainnya.</p>
+              </fieldset>
             )}
           </div>
 
