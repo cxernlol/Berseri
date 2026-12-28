@@ -14,7 +14,7 @@ export async function AdminSidebarSummary() {
       <h2 id="admin-operations-title" className="text-xs font-bold">Operasional toko</h2>
       <div className="mt-3 space-y-2">
         <Link href="/admin/pesanan" className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-xs text-plum-800/70 transition-colors hover:bg-white hover:text-plum-900">
-          <span>Menunggu konfirmasi</span><span className="font-bold tabular-nums text-plum-900">{summary.pendingOrders}</span>
+          <span className="font-semibold text-amber-800">Menunggu konfirmasi</span><span className="font-bold tabular-nums text-amber-900">{summary.pendingOrders}</span>
         </Link>
         <Link href="/admin/produk" className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-xs text-plum-800/70 transition-colors hover:bg-white hover:text-plum-900">
           <span>Stok habis</span><span className="font-bold tabular-nums text-plum-900">{summary.outOfStockProducts}</span>
