@@ -69,29 +69,19 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
     db.from("admin_users").select("email, is_primary_admin"),
   ]);
   if (customersResult.error || countsResult.error || adminsResult.error) throw customersResult.error ?? countsResult.error ?? adminsResult.error;
-  const users = [];
-  for (let page = 1; ; page += 1) {
-    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) throw error;
-    users.push(...data.users);
-    if (data.users.length < 1000) break;
-  }
   const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
-  const customersByUserId = new Map((customersResult.data ?? []).filter((customer) => customer.auth_user_id).map((customer) => [customer.auth_user_id!, customer]));
   const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
-  return users
-    .filter((user) => user.email)
-    .map((user) => {
-      const customer = customersByUserId.get(user.id);
-      const metadata = user.user_metadata as { username?: string; full_name?: string; name?: string } | null;
-      const admin = adminsByEmail.get(user.email!.toLowerCase());
+  return (customersResult.data ?? [])
+    .filter((customer) => customer.auth_user_id)
+    .map((customer) => {
+      const admin = customer.email ? adminsByEmail.get(customer.email.toLowerCase()) : undefined;
       return {
-        id: user.id,
-        name: customer?.full_name ?? metadata?.username ?? metadata?.full_name ?? metadata?.name ?? user.email!.split("@")[0],
-        email: customer?.email ?? user.email ?? null,
-        phone: customer?.phone ?? user.phone ?? "—",
-        createdAt: customer?.created_at ?? user.created_at,
-        orderCount: customer ? counts.get(customer.id) ?? 0 : 0,
+        id: customer.auth_user_id!,
+        name: customer.full_name,
+        email: customer.email,
+        phone: customer.phone ?? "—",
+        createdAt: customer.created_at,
+        orderCount: counts.get(customer.id) ?? 0,
         isAdmin: Boolean(admin),
         isPrimaryAdmin: admin?.is_primary_admin ?? false,
       };
