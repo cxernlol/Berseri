@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { PRODUCTS } from "@/data/products";
 import type { Product } from "@/types";
@@ -49,6 +49,7 @@ function toProduct(row: ProductRow): Product {
 export async function getAllProducts(): Promise<Product[]> {
   "use cache";
   cacheLife("minutes");
+  cacheTag("store-products");
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SANDBOX_SUPABASE_URL!,
