@@ -32,7 +32,7 @@ export async function loadAdminProducts(): Promise<AdminProduct[]> {
 export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
   const db = createSupabaseAdminClient();
   const { data: rows, error } = await db.from("orders")
-    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
+    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
@@ -52,9 +52,9 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
       deliveryDate: order.delivery_date,
       deliveryTime: order.delivery_time,
       notes: order.notes,
-      customerName: customer?.full_name ?? "Pelanggan",
-      customerEmail: customer?.email ?? null,
-      customerPhone: customer?.phone ?? "—",
+      customerName: order.customer_name_snapshot ?? customer?.full_name ?? "Pelanggan",
+      customerEmail: order.customer_email_snapshot ?? customer?.email ?? null,
+      customerPhone: order.customer_phone_snapshot ?? customer?.phone ?? "—",
       items: order.items.map((item: { product_name: string; quantity: number; line_total: number }) => ({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total })),
     };
   });
@@ -63,7 +63,7 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
 export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const db = createSupabaseAdminClient();
   const [customersResult, countsResult] = await Promise.all([
-    db.from("customers").select("id, full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(500),
+    db.from("customers").select("id, full_name, email, phone, created_at").not("auth_user_id", "is", null).order("created_at", { ascending: false }).limit(500),
     db.from("customer_order_counts").select("customer_id, order_count"),
   ]);
   if (customersResult.error || countsResult.error) throw customersResult.error ?? countsResult.error;

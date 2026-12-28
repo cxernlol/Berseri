@@ -277,7 +277,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (busyId === customer.id || deleteHoldInterval.current || deleteHoldCompleted.current) return;
     deleteHoldStartedAt.current = Date.now();
     deleteHoldInterval.current = setInterval(() => {
-      const progress = Math.min(1, (Date.now() - deleteHoldStartedAt.current) / 3400);
+      const progress = Math.min(1, (Date.now() - deleteHoldStartedAt.current) / 2700);
       setDeleteHoldProgress(progress);
       if (progress >= 1) {
         if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
@@ -430,7 +430,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <h2 id="delete-customer-title" className="text-center text-lg font-bold text-plum-950">Apakah ingin men-delete user ini?</h2>
           <p className="mt-3 text-center text-sm font-semibold text-plum-900">{customerToDelete.name}</p>
           <p id="delete-customer-description" className="mt-2 text-center text-xs leading-5 text-plum-800">Lanjutkan hanya jika pelanggan telah meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini.</p>
-          <p className="mt-4 text-center text-[11px] font-semibold text-red-800">Tekan dan tahan tombol Delete selama 3,4 detik.</p>
           <div className="mt-5 flex items-center justify-between gap-3">
             <button type="button" disabled={busyId === customerToDelete.id} onPointerDown={(event) => handleDeletePointerDown(event, customerToDelete)} onPointerUp={stopCustomerDeleteHold} onPointerCancel={stopCustomerDeleteHold} onPointerLeave={stopCustomerDeleteHold} onKeyDown={(event) => handleDeleteKeyDown(event, customerToDelete)} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopCustomerDeleteHold(); }} onBlur={stopCustomerDeleteHold} aria-label={busyId === customerToDelete.id ? "Menghapus akun" : `Tekan dan tahan untuk menghapus akun ${customerToDelete.name}`} className="relative min-h-11 min-w-28 overflow-hidden rounded-xl bg-red-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70">
               <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-red-500 transition-[width] duration-75 ease-linear" style={{ width: `${deleteHoldProgress * 100}%` }} />
@@ -438,7 +437,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             </button>
             <button type="button" disabled={busyId === customerToDelete.id} onClick={closeCustomerDeleteDialog} className="min-h-11 min-w-28 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 py-2.5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg disabled:opacity-50">Cancel</button>
           </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-red-100" role="progressbar" aria-label="Durasi tahan untuk menghapus" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(deleteHoldProgress * 100)}><div className="h-full rounded-full bg-red-600 transition-[width] duration-75 ease-linear" style={{ width: `${deleteHoldProgress * 100}%` }} /></div>
         </section>
       </div> : null}
     </>
