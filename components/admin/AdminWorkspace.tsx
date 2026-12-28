@@ -15,6 +15,7 @@ import {
   updateOrderStatus,
   updatePaymentStatus,
   deleteCustomerAccount,
+  setCustomerAdminRole,
   type ProductInput,
 } from "@/app/admin/actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -47,6 +48,8 @@ export type AdminCustomer = {
   phone: string;
   createdAt: string;
   orderCount: number;
+  isAdmin: boolean;
+  isPrimaryAdmin: boolean;
 };
 
 const categories: ProductCategory[] = ["Anniversary", "Ulang Tahun", "Wisuda", "Pernikahan", "Bela Sungkawa", "Ucapan"];
@@ -105,11 +108,12 @@ type AdminOverview = {
   charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[]>;
 };
 
-export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview }: {
+export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview, canManageRoles = false }: {
   view: AdminView;
   products?: AdminProduct[];
   orders?: AdminOrder[];
   customers?: AdminCustomer[];
+  canManageRoles?: boolean;
   overview?: AdminOverview;
 }) {
   const router = useRouter();
@@ -273,6 +277,14 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
+  async function changeCustomerAdminRole(customer: AdminCustomer) {
+    setBusyId(customer.id);
+    const result = await setCustomerAdminRole(customer.id, !customer.isAdmin);
+    setBusyId(null);
+    showToast(result.message, result.success ? "success" : "error");
+    if (result.success) router.refresh();
+  }
+
   function startCustomerDeleteHold(customer: AdminCustomer) {
     if (busyId === customer.id || deleteHoldInterval.current || deleteHoldCompleted.current) return;
     deleteHoldStartedAt.current = Date.now();
@@ -419,8 +431,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="customers-title" className="text-lg font-bold">Pelanggan</h2><label className="relative block w-full sm:max-w-xs"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" /><input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /></label></div>
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pelanggan tersimpan."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><button type="button" disabled={busyId === customer.id} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus akun</button></td></tr>)}</tbody></table></div>}
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="customers-title" className="text-lg font-bold">Pelanggan dan pengguna</h2><p className="mt-1 text-xs text-plum-800/65">{canManageRoles ? "Admin utama dapat memberikan atau mencabut akses admin. Role admin utama tidak dapat dihapus." : "Admin dapat menghapus akun pelanggan, tetapi tidak dapat mengubah role admin lain."}</p></div><label className="relative block w-full sm:max-w-xs"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" /><input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /></label></div>
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><div className="flex flex-wrap gap-2">{canManageRoles && !customer.isPrimaryAdmin ? <button type="button" disabled={busyId === customer.id} onClick={() => void changeCustomerAdminRole(customer)} className="min-h-9 cursor-pointer rounded-full border border-plum-300 px-3 py-2 font-semibold text-plum-900 hover:bg-plum-50 disabled:opacity-50">{customer.isAdmin ? "Jadikan pengguna" : "Jadikan admin"}</button> : null}{!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus akun</button> : null}</div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {customerToDelete ? <div className="fixed inset-0 z-[100] grid place-items-center bg-plum-950/50 px-4 py-8 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget && busyId !== customerToDelete.id) closeCustomerDeleteDialog(); }}>
