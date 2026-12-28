@@ -13,7 +13,7 @@ function csvCell(value: string | number) {
 export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">("all");
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid" | "failed">("all");
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
@@ -95,12 +95,13 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
             <span>Status Pembayaran</span>
             <select
               value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value as "all" | "paid" | "unpaid")}
+              onChange={(e) => setPaymentFilter(e.target.value as "all" | "paid" | "unpaid" | "failed")}
               className="w-full rounded-xl border border-plum-200 bg-pastel-bg px-3 py-2 text-xs text-plum-900"
             >
               <option value="all">Semua</option>
               <option value="paid">Lunas (Paid)</option>
               <option value="unpaid">Belum Bayar (Unpaid)</option>
+              <option value="failed">Gagal</option>
             </select>
           </label>
         </div>
@@ -149,8 +150,8 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
                   <td className="px-3 py-2.5 font-semibold text-plum-900">{o.customerName}</td>
                   <td className="px-3 py-2.5 uppercase text-plum-800/80">{o.paymentMethod.replace("_", " ")}</td>
                   <td className="px-3 py-2.5">
-                    <span className={o.paymentStatus === "paid" ? "font-bold text-emerald-700" : "text-amber-700"}>
-                      {o.paymentStatus}
+                    <span className={`font-semibold ${o.paymentStatus === "paid" ? "text-emerald-800" : o.paymentStatus === "failed" ? "text-red-800" : o.paymentStatus === "unpaid" ? "text-amber-800" : "text-slate-700"}`}>
+                      {{ paid: "Dibayar", unpaid: "Belum dibayar", failed: "Gagal", refunded: "Dikembalikan" }[o.paymentStatus]}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-plum-800/80">{o.status}</td>

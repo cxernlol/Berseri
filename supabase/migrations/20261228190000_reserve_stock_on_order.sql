@@ -194,3 +194,45 @@ $$;
 
 revoke all on function public.admin_update_order_status(uuid, text) from public, anon, authenticated;
 grant execute on function public.admin_update_order_status(uuid, text) to service_role;
+
+alter table public.orders
+  add column if not exists payment_expires_at timestamptz;
+
+alter table public.orders
+  drop constraint if exists orders_payment_status_check;
+alter table public.orders
+  add constraint orders_payment_status_check
+  check (payment_status in ('unpaid', 'paid', 'refunded', 'failed'));
+
+create or replace function public.admin_apply_midtrans_payment_status(p_order_id uuid, p_payment_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+begin
+  if p_payment_status not in ('paid', 'failed') then
+    raise exception 'Status pembayaran Midtrans tidak valid';
+  end if;
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then raise exception 'Pesanan tidak ditemukan'; end if;
+
+  -- Locking the order serializes duplicate and out-of-order notifications.
+  if p_payment_status = 'paid' and v_order.payment_status = 'unpaid' and v_order.status <> 'cancelled' then
+    update public.orders set payment_status = 'paid', updated_at = now() where id = p_order_id;
+    if v_order.status = 'pending_confirmation' then
+      perform public.admin_update_order_status(p_order_id, 'confirmed');
+    end if;
+  elsif p_payment_status = 'failed' and v_order.payment_status = 'unpaid' then
+    if v_order.status in ('pending_confirmation', 'confirmed') then
+      perform public.admin_update_order_status(p_order_id, 'cancelled');
+    end if;
+    update public.orders set payment_status = 'failed', updated_at = now() where id = p_order_id;
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_apply_midtrans_payment_status(uuid, text) from public, anon, authenticated;
+grant execute on function public.admin_apply_midtrans_payment_status(uuid, text) to service_role;

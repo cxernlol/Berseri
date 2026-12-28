@@ -14,7 +14,7 @@ import {
   deleteProduct,
   updateOrderStatus,
   updatePaymentStatus,
-  saveCustomer,
+  deleteCustomerAccount,
   saveProductStock,
   type ProductInput,
 } from "@/app/admin/actions";
@@ -26,7 +26,7 @@ export type AdminOrder = {
   id: string;
   orderNumber: string;
   status: string;
-  paymentStatus: "unpaid" | "paid" | "refunded";
+  paymentStatus: "unpaid" | "paid" | "refunded" | "failed";
   paymentMethod: string;
   total: number;
   createdAt: string;
@@ -71,6 +71,18 @@ const orderStatusTone: Record<string, { text: string; badge: string }> = {
   cancelled: { text: "text-red-800", badge: "bg-red-100 text-red-900" },
   failed: { text: "text-red-800", badge: "bg-red-100 text-red-900" },
 };
+const paymentStatusLabel: Record<AdminOrder["paymentStatus"], string> = {
+  unpaid: "Belum dibayar",
+  paid: "Dibayar",
+  refunded: "Dikembalikan",
+  failed: "Gagal",
+};
+const paymentStatusTone: Record<AdminOrder["paymentStatus"], string> = {
+  unpaid: "bg-amber-100 text-amber-900",
+  paid: "bg-emerald-100 text-emerald-900",
+  refunded: "bg-slate-100 text-slate-800",
+  failed: "bg-red-100 text-red-900",
+};
 const nextOrderStatuses: Record<string, string[]> = {
   pending_confirmation: ["confirmed", "cancelled"],
   confirmed: ["preparing", "cancelled"],
@@ -105,7 +117,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [uploadingImage, setUploadingImage] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [customerDraft, setCustomerDraft] = useState<AdminCustomer | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
 
@@ -232,14 +243,13 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
-  async function submitCustomer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!customerDraft) return;
-    setSaving(true);
-    const result = await saveCustomer({ id: customerDraft.id, name: customerDraft.name, phone: customerDraft.phone, email: customerDraft.email ?? "" });
-    setSaving(false);
+  async function removeCustomer(customer: AdminCustomer) {
+    if (!window.confirm(`Hapus akun ${customer.name}? Lanjutkan hanya jika pelanggan memang meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini.`)) return;
+    setBusyId(customer.id);
+    const result = await deleteCustomerAccount(customer.id);
+    setBusyId(null);
     showToast(result.message, result.success ? "success" : "error");
-    if (result.success) { setCustomerDraft(null); router.refresh(); }
+    if (result.success) router.refresh();
   }
 
   const visibleCustomers = customers.filter((customer) => `${customer.name} ${customer.email ?? ""} ${customer.phone}`.toLowerCase().includes(customerSearch.trim().toLowerCase()));
@@ -289,23 +299,26 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         {orders.length === 0 ? <EmptyState text="Belum ada pesanan tersimpan." /> : (
           <div className="space-y-3">
             {orders.map((order) => (
-              <article key={order.id} className="rounded-xl border border-plum-100 p-4">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-mono text-sm font-bold">{order.orderNumber}</h3><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${orderStatusTone[order.status]?.badge ?? "bg-plum-50 text-plum-800"}`}>{orderStatusLabel[order.status] ?? order.status}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${order.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{order.paymentStatus === "paid" ? "Dibayar" : "Belum dibayar"}</span></div>
-                    <p className="mt-2 text-xs text-plum-800/65">{order.customerName} · {order.customerPhone}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</p>
-                    <p className="mt-1 text-xs text-plum-800/55">{new Date(order.createdAt).toLocaleString("id-ID")} · {order.paymentMethod}</p>
-                    <ul className="mt-3 space-y-1 text-xs text-plum-800/70">{order.items.map((item, index) => <li key={`${order.id}-${index}`} className="flex flex-wrap justify-between gap-x-4"><span>{item.name} × {item.quantity}</span><span>{formatRupiah(item.lineTotal)}</span></li>)}</ul>
-                    {(order.deliveryAddress || order.deliveryDate || order.notes) ? <dl className="mt-3 grid gap-2 rounded-lg bg-pastel-bg p-3 text-xs sm:grid-cols-2"><div><dt className="font-semibold text-plum-800/55">Alamat kirim</dt><dd className="mt-0.5">{[order.deliveryAddress, order.deliveryCity, order.deliveryPostalCode].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div><div><dt className="font-semibold text-plum-800/55">Jadwal kirim</dt><dd className="mt-0.5">{[order.deliveryDate, order.deliveryTime].filter(Boolean).join(" · ") || "Belum ditentukan"}</dd></div>{order.notes ? <div className="sm:col-span-2"><dt className="font-semibold text-plum-800/55">Catatan</dt><dd className="mt-0.5">{order.notes}</dd></div> : null}</dl> : null}
+              <article key={order.id} className="rounded-2xl border border-plum-100 bg-white p-3.5 sm:p-4">
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-mono text-xs font-bold text-plum-950 sm:text-sm">{order.orderNumber}</h3>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${orderStatusTone[order.status]?.badge ?? "bg-plum-50 text-plum-900"}`}>{orderStatusLabel[order.status] ?? order.status}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${paymentStatusTone[order.paymentStatus]}`}>{paymentStatusLabel[order.paymentStatus]}</span>
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-plum-900">{order.customerName} <span className="font-normal text-plum-800">· {order.customerPhone}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</span></p>
+                    <p className="mt-1 text-[11px] text-plum-800">{new Date(order.createdAt).toLocaleString("id-ID")} · {order.paymentMethod}</p>
+                    <ul className="mt-3 divide-y divide-plum-50 text-xs text-plum-900">{order.items.map((item, index) => <li key={`${order.id}-${index}`} className="flex flex-wrap justify-between gap-x-4 py-1.5 first:pt-0"><span>{item.name} × {item.quantity}</span><span className="font-medium tabular-nums">{formatRupiah(item.lineTotal)}</span></li>)}</ul>
+                    {(order.deliveryAddress || order.deliveryDate || order.notes) ? <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-xl bg-pastel-bg px-3 py-2.5 text-[11px] sm:grid-cols-2"><div><dt className="font-semibold text-plum-800">Alamat kirim</dt><dd className="mt-0.5 text-plum-950">{[order.deliveryAddress, order.deliveryCity, order.deliveryPostalCode].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div><div><dt className="font-semibold text-plum-800">Jadwal kirim</dt><dd className="mt-0.5 text-plum-950">{[order.deliveryDate, order.deliveryTime].filter(Boolean).join(" · ") || "Belum ditentukan"}</dd></div>{order.notes ? <div className="sm:col-span-2"><dt className="font-semibold text-plum-800">Catatan</dt><dd className="mt-0.5 text-plum-950">{order.notes}</dd></div> : null}</dl> : null}
                   </div>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:flex-col xl:items-end">
-                    <p className="text-sm font-bold text-plum-900">{formatRupiah(order.total)}</p>
-                    {nextOrderStatuses[order.status]?.length ? <label className="text-[10px] font-semibold text-plum-800/60">Ubah status
-                      <select className="mt-1 block min-h-10 w-full rounded-lg border border-plum-200 bg-white px-2 text-xs text-plum-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600" value="" disabled={busyId === order.id} onChange={(event) => { if (event.target.value) void changeOrderStatus(order.id, event.target.value); }}>
-                        <option value="" disabled>Pilih status</option>{nextOrderStatuses[order.status].map((status) => <option key={status} value={status}>{orderStatusLabel[status]}</option>)}
-                      </select>
-                    </label> : null}
-                    {order.status !== "cancelled" && order.status !== "completed" ? <button type="button" disabled={busyId === order.id} onClick={() => void changePaymentStatus(order.id, order.paymentStatus === "paid" ? "unpaid" : "paid")} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-3 py-2 text-[10px] font-bold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 disabled:opacity-50">Tandai {order.paymentStatus === "paid" ? "belum dibayar" : "dibayar"}</button> : null}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-plum-100 pt-3 lg:min-w-40 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
+                    <p className="text-sm font-bold text-plum-950 tabular-nums">{formatRupiah(order.total)}</p>
+                    <div className="flex flex-wrap gap-2 lg:justify-end">
+                      {nextOrderStatuses[order.status]?.length ? <label className="sr-only" htmlFor={`order-status-${order.id}`}>Ubah status pesanan {order.orderNumber}</label> : null}
+                      {nextOrderStatuses[order.status]?.length ? <select id={`order-status-${order.id}`} aria-label={`Ubah status ${order.orderNumber}`} className="min-h-9 rounded-lg border border-plum-200 bg-white px-2.5 text-xs font-semibold text-plum-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600" value="" disabled={busyId === order.id} onChange={(event) => { if (event.target.value) void changeOrderStatus(order.id, event.target.value); }}><option value="" disabled>Ubah status</option>{nextOrderStatuses[order.status].map((status) => <option key={status} value={status}>{orderStatusLabel[status]}</option>)}</select> : null}
+                      {order.status !== "cancelled" && order.status !== "completed" ? <button type="button" disabled={busyId === order.id} onClick={() => void changePaymentStatus(order.id, order.paymentStatus === "paid" ? "unpaid" : "paid")} className="min-h-9 cursor-pointer rounded-full border border-plum-300 px-3 text-[11px] font-bold text-plum-900 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 disabled:opacity-50">Tandai {order.paymentStatus === "paid" ? "belum dibayar" : "dibayar"}</button> : null}
+                    </div>
                   </div>
                 </div>
               </article>
@@ -349,8 +362,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="customers-title" className="text-lg font-bold">Pelanggan</h2><label className="relative block w-full sm:max-w-xs"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" /><input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /></label></div>
-        {customerDraft ? <form onSubmit={submitCustomer} className="mb-5 rounded-2xl border border-plum-200 bg-pastel-bg p-4"><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Edit kontak pelanggan</h3><button type="button" onClick={() => setCustomerDraft(null)} aria-label="Tutup form" className="rounded-full p-2 text-plum-700 hover:bg-white"><X className="h-4 w-4" /></button></div><div className="grid gap-3 sm:grid-cols-3"><Field label="Nama"><input required maxLength={120} className={inputClass} value={customerDraft.name} onChange={(event) => setCustomerDraft({ ...customerDraft, name: event.target.value })} /></Field><Field label="Telepon"><input required type="tel" className={inputClass} value={customerDraft.phone} onChange={(event) => setCustomerDraft({ ...customerDraft, phone: event.target.value })} /></Field><Field label="Email"><input type="email" maxLength={254} className={inputClass} value={customerDraft.email ?? ""} onChange={(event) => setCustomerDraft({ ...customerDraft, email: event.target.value })} /></Field></div><div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCustomerDraft(null)} className="min-h-9 rounded-full border border-plum-200 px-4 text-xs font-semibold">Batal</button><button type="submit" disabled={saving} className="min-h-9 rounded-full bg-plum-600 px-4 text-xs font-bold text-white disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan kontak"}</button></div></form> : null}
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pelanggan tersimpan."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold">{customer.name}</td><td className="px-3 py-3">{customer.phone}</td><td className="px-3 py-3">{customer.email ?? "—"}</td><td className="px-3 py-3">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><button type="button" onClick={() => setCustomerDraft({ ...customer })} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button></td></tr>)}</tbody></table></div>}
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pelanggan tersimpan."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><button type="button" disabled={busyId === customer.id} onClick={() => void removeCustomer(customer)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />{busyId === customer.id ? "Menghapus..." : "Hapus akun"}</button></td></tr>)}</tbody></table></div>}
       </section> : null}
     </>
   );

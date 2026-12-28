@@ -26,8 +26,6 @@ export type ProductInput = {
   stockTracked: boolean;
 };
 
-export type CustomerInput = { id: string; name: string; phone: string; email: string };
-
 const categories: ProductCategory[] = ["Anniversary", "Ulang Tahun", "Wisuda", "Pernikahan", "Bela Sungkawa", "Ucapan"];
 
 async function getAdminDb() {
@@ -172,30 +170,22 @@ export async function deleteProduct(id: string): Promise<AdminActionResult> {
   }
 }
 
-export async function saveCustomer(input: CustomerInput): Promise<AdminActionResult> {
+export async function deleteCustomerAccount(id: string): Promise<AdminActionResult> {
+  if (!id) return { success: false, message: "Pelanggan tidak ditemukan." };
   try {
-    const name = input.name.trim();
-    const phone = input.phone.trim();
-    const normalizedPhone = phone.replace(/\D/g, "");
-    const email = input.email.trim().toLowerCase();
-    if (name.length < 2 || name.length > 120 || normalizedPhone.length < 8 || normalizedPhone.length > 20) {
-      return { success: false, message: "Nama atau nomor telepon pelanggan tidak valid." };
-    }
-    if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-      return { success: false, message: "Alamat email pelanggan tidak valid." };
-    }
     const db = await getAdminDb();
-    const { error } = await db.from("customers").update({
-      full_name: name,
-      phone,
-      phone_normalized: normalizedPhone,
-      email: email || null,
-      updated_at: new Date().toISOString(),
-    }).eq("id", input.id);
-    if (error) return { success: false, message: error.code === "23505" ? "Nomor telepon sudah digunakan pelanggan lain." : "Profil pelanggan gagal diperbarui." };
+    const { data: customer, error: lookupError } = await db.from("customers").select("auth_user_id").eq("id", id).maybeSingle();
+    if (lookupError) return { success: false, message: "Data pelanggan gagal dimuat." };
+    if (!customer) return { success: false, message: "Pelanggan tidak ditemukan." };
+    if (customer.auth_user_id) {
+      const { error: authError } = await db.auth.admin.deleteUser(customer.auth_user_id);
+      if (authError) return { success: false, message: "Akun login pelanggan gagal dihapus." };
+    }
+    const { error: deleteError } = await db.from("customers").delete().eq("id", id);
+    if (deleteError) return { success: false, message: "Akun login sudah dihapus, tetapi data kontak belum berhasil dihapus." };
     revalidatePath("/admin/pelanggan");
-    revalidatePath("/admin/pesanan");
-    return { success: true, message: "Profil pelanggan diperbarui." };
+    revalidatePath("/admin");
+    return { success: true, message: "Akun dan data pelanggan berhasil dihapus." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
