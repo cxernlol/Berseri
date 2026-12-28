@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -85,5 +86,6 @@ export async function POST(request: Request) {
     const knownInputError = /tidak valid|tidak ditemukan|tidak mencukupi|tidak aktif|stok produk/i.test(error.message);
     return fail(knownInputError ? error.message : "Pesanan gagal disimpan. Silakan coba lagi.", knownInputError ? 400 : 503);
   }
+  revalidateTag("store-products", { expire: 0 });
   return NextResponse.json(data, { status: 201 });
 }
