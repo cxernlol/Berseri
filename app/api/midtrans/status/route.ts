@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader } from "@/lib/midtrans";
 
@@ -24,6 +25,9 @@ export async function GET(request: Request) {
   if (order.payment_status === "paid") {
     return NextResponse.json({ paid: true, transactionStatus: "settlement" });
   }
+  if (order.payment_status === "failed") {
+    return NextResponse.json({ paid: false, failed: true, transactionStatus: "expire" });
+  }
 
   const res = await fetch(`${coreApiUrl}/${encodeURIComponent(orderNumber)}/status`, {
     headers: { Accept: "application/json", Authorization: midtransAuthHeader(serverKey) },
@@ -34,14 +38,14 @@ export async function GET(request: Request) {
 
   const paid = isMidtransPaid(data?.transaction_status, data?.fraud_status);
   if (paid) {
-    await db
-      .from("orders")
-      .update({ payment_status: "paid", updated_at: new Date().toISOString() })
-      .eq("id", order.id);
-    if (order.status === "pending_confirmation") {
-      await db.rpc("admin_update_order_status", { p_order_id: order.id, p_status: "confirmed" });
-    }
+    const { error: updateError } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "paid" });
+    if (updateError) return NextResponse.json({ error: "Gagal memperbarui status pembayaran." }, { status: 503 });
+    revalidateTag("store-products", { expire: 0 });
+  } else if (["deny", "cancel", "expire", "failure"].includes(data?.transaction_status ?? "")) {
+    const { error: updateError } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "failed" });
+    if (updateError) return NextResponse.json({ error: "Gagal memperbarui status pembayaran." }, { status: 503 });
+    revalidateTag("store-products", { expire: 0 });
   }
 
-  return NextResponse.json({ paid, transactionStatus: data?.transaction_status ?? "pending" });
+  return NextResponse.json({ paid, failed: ["deny", "cancel", "expire", "failure"].includes(data?.transaction_status ?? ""), transactionStatus: data?.transaction_status ?? "pending" });
 }

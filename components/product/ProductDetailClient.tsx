@@ -31,6 +31,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const stockTracked = product.stockTracked ?? false;
   const stockQuantity = product.stockQuantity ?? 0;
   const soldOut = stockTracked && stockQuantity < 1;
+  const lowStock = stockTracked && stockQuantity > 0 && stockQuantity < 10;
 
   const hemat = product.hargaAsli ? product.hargaAsli - product.harga : 0;
 
@@ -131,6 +132,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             <div className="text-2xl sm:text-3xl font-black text-plum-900">
               {formatRupiah(product.harga)}
             </div>
+            {lowStock ? <p className="mt-1 text-xs font-semibold text-amber-700">Stok tersisa {stockQuantity}</p> : null}
             {product.hargaAsli && (
               <div className="text-xs sm:text-sm text-plum-800/60 line-through">
                 {formatRupiah(product.hargaAsli)}

@@ -253,6 +253,7 @@ const translations: Record<string, string> = {
   "Dibayar": "Paid",
   "Dikembalikan": "Refunded",
   "Belum dibayar": "Unpaid",
+  "Gagal": "Failed",
   "Menunggu konfirmasi": "Awaiting confirmation",
   "Dikonfirmasi": "Confirmed",
   "Sedang disiapkan": "Preparing",

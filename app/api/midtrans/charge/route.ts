@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getMidtransConfig, midtransAuthHeader } from "@/lib/midtrans";
+import { getMidtransConfig, midtransAuthHeader, MIDTRANS_PAYMENT_EXPIRY_MINUTES, parseMidtransExpiryTime } from "@/lib/midtrans";
 
 const ALLOWED_BANKS = new Set(["bca", "bni", "bri", "permata"]);
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -52,6 +52,7 @@ export async function POST(request: Request) {
       order_id: order.order_number,
       gross_amount: order.total_amount,
     },
+    custom_expiry: { expiry_duration: MIDTRANS_PAYMENT_EXPIRY_MINUTES, unit: "minute" },
     ...(order.payment_method === "transfer_bank" ? { bank_transfer: { bank } } : {}),
     ...(customer
       ? {
@@ -83,6 +84,11 @@ export async function POST(request: Request) {
   const vaNumber = data?.va_numbers?.[0]?.va_number ?? data?.permata_va_number ?? null;
   const vaBank = data?.va_numbers?.[0]?.bank ?? (data?.permata_va_number ? "permata" : null);
   const qrUrl = data?.actions?.find((a) => a.name === "generate-qr-code")?.url ?? null;
+  const expiryAt = parseMidtransExpiryTime(data?.expiry_time)
+    ?? new Date(Date.now() + MIDTRANS_PAYMENT_EXPIRY_MINUTES * 60_000).toISOString();
+  await createSupabaseAdminClient().from("orders")
+    .update({ payment_expires_at: expiryAt, updated_at: new Date().toISOString() })
+    .eq("order_number", order.order_number);
 
   return NextResponse.json({
     orderNumber: order.order_number,
@@ -91,5 +97,6 @@ export async function POST(request: Request) {
     vaNumber,
     qrUrl,
     expiryTime: data?.expiry_time ?? null,
+    expiryAt,
   });
 }
