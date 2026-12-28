@@ -60,6 +60,15 @@ const orderStatusLabel: Record<string, string> = {
   preparing: "Disiapkan",
   completed: "Selesai",
   cancelled: "Dibatalkan",
+  failed: "Gagal",
+};
+const orderStatusTone: Record<string, { text: string; badge: string }> = {
+  pending_confirmation: { text: "text-amber-800", badge: "bg-amber-100 text-amber-900" },
+  confirmed: { text: "text-emerald-800", badge: "bg-emerald-100 text-emerald-900" },
+  preparing: { text: "text-sky-800", badge: "bg-sky-100 text-sky-900" },
+  completed: { text: "text-emerald-800", badge: "bg-emerald-100 text-emerald-900" },
+  cancelled: { text: "text-red-800", badge: "bg-red-100 text-red-900" },
+  failed: { text: "text-red-800", badge: "bg-red-100 text-red-900" },
 };
 const nextOrderStatuses: Record<string, string[]> = {
   pending_confirmation: ["confirmed", "cancelled"],
@@ -251,7 +260,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         </section>
         <section aria-labelledby="recent-orders-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="recent-orders-title" className="font-bold">Pesanan terbaru</h2><p className="mt-1 text-xs text-plum-800/55">Ringkasan 5 aktivitas terakhir.</p></div><Link href="/admin/pesanan" className="shrink-0 text-xs font-bold text-plum-600 hover:text-plum-800">Lihat semua</Link></div>
-          {orders.length ? <ul className="divide-y divide-plum-50">{orders.slice(0, 5).map((order) => <li key={order.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate font-mono text-xs font-bold">{order.orderNumber}</p><p className="mt-1 truncate text-[10px] text-plum-800/55">{order.customerName} · {orderStatusLabel[order.status] ?? order.status}</p></div><span className="shrink-0 text-xs font-semibold">{formatRupiah(order.total)}</span></li>)}</ul> : <EmptyState text="Belum ada pesanan tersimpan." />}
+          {orders.length ? <ul className="divide-y divide-plum-50">{orders.slice(0, 5).map((order) => <li key={order.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate font-mono text-xs font-bold">{order.orderNumber}</p><p className="mt-1 truncate text-[10px] text-plum-700/75"><span>{order.customerName}</span><span aria-hidden="true"> · </span><span className={`font-semibold ${orderStatusTone[order.status]?.text ?? "text-plum-800"}`}>{orderStatusLabel[order.status] ?? order.status}</span></p></div><span className="shrink-0 text-xs font-semibold">{formatRupiah(order.total)}</span></li>)}</ul> : <EmptyState text="Belum ada pesanan tersimpan." />}
         </section>
       </div>
       </> : null}
@@ -264,7 +273,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
               <article key={order.id} className="rounded-xl border border-plum-100 p-4">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-mono text-sm font-bold">{order.orderNumber}</h3><span className="rounded-full bg-plum-50 px-2.5 py-1 text-[10px] font-semibold text-plum-700">{orderStatusLabel[order.status] ?? order.status}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${order.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{order.paymentStatus === "paid" ? "Dibayar" : "Belum dibayar"}</span></div>
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-mono text-sm font-bold">{order.orderNumber}</h3><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${orderStatusTone[order.status]?.badge ?? "bg-plum-50 text-plum-800"}`}>{orderStatusLabel[order.status] ?? order.status}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${order.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{order.paymentStatus === "paid" ? "Dibayar" : "Belum dibayar"}</span></div>
                     <p className="mt-2 text-xs text-plum-800/65">{order.customerName} · {order.customerPhone}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</p>
                     <p className="mt-1 text-xs text-plum-800/55">{new Date(order.createdAt).toLocaleString("id-ID")} · {order.paymentMethod}</p>
                     <ul className="mt-3 space-y-1 text-xs text-plum-800/70">{order.items.map((item, index) => <li key={`${order.id}-${index}`} className="flex flex-wrap justify-between gap-x-4"><span>{item.name} × {item.quantity}</span><span>{formatRupiah(item.lineTotal)}</span></li>)}</ul>
