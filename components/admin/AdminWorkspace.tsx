@@ -15,6 +15,7 @@ import {
   updateOrderStatus,
   updatePaymentStatus,
   saveCustomer,
+  saveProductStock,
   type ProductInput,
 } from "@/app/admin/actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -97,6 +98,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const router = useRouter();
   const { showToast } = useToast();
   const [productDraft, setProductDraft] = useState<ProductInput | null>(null);
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [originalProductImage, setOriginalProductImage] = useState<string | null>(null);
   const [stagedImagePath, setStagedImagePath] = useState<string | null>(null);
   const [stagedImageUrl, setStagedImageUrl] = useState<string | null>(null);
@@ -204,6 +206,23 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
+  async function submitStock(product: AdminProduct) {
+    if (!product.id) return;
+    const rawQuantity = stockDrafts[product.id] ?? (product.stockTracked ? String(product.stockQuantity) : "");
+    if (!/^\d{1,6}$/.test(rawQuantity)) {
+      showToast("Masukkan jumlah stok aktual, dari 0 sampai 999.999.", "error");
+      return;
+    }
+    setBusyId(product.id);
+    const result = await saveProductStock(product.id, Number(rawQuantity));
+    setBusyId(null);
+    showToast(result.message, result.success ? "success" : "error");
+    if (result.success) {
+      setStockDrafts((current) => ({ ...current, [product.id!]: rawQuantity }));
+      router.refresh();
+    }
+  }
+
   async function removeProduct(product: AdminProduct) {
     if (!product.id || !window.confirm(`Hapus produk “${product.nama}” secara permanen?`)) return;
     setBusyId(product.id);
@@ -296,7 +315,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "products" ? <section id="produk" aria-labelledby="products-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
 
         {productDraft ? <form onSubmit={submitProduct} className="mb-6 rounded-2xl border border-plum-200 bg-pastel-bg p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" disabled={uploadingImage} onClick={() => void closeProductDraft()} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white disabled:opacity-50" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>
@@ -325,7 +344,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-900">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/50">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap">{formatRupiah(product.harga)}</td><td className="px-3 py-3">{product.stockTracked ? `${product.stockQuantity} unit` : "Tidak dilacak"}</td><td className="px-3 py-3">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
+        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok Supabase</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-900">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/50">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap">{formatRupiah(product.harga)}</td><td className="px-3 py-3"><div className="flex min-w-44 items-center gap-2"><input aria-label={`Stok ${product.nama}`} type="number" min={0} max={999999} step={1} value={stockDrafts[product.id!] ?? (product.stockTracked ? String(product.stockQuantity) : "")} placeholder="Masukkan stok" onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id!]: event.target.value }))} className="min-h-9 w-24 rounded-lg border border-plum-200 bg-white px-2.5 text-xs tabular-nums outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /><span className="whitespace-nowrap text-[10px] text-plum-800/60">unit</span><button type="button" disabled={busyId === product.id} onClick={() => void submitStock(product)} className="min-h-9 cursor-pointer rounded-full bg-plum-600 px-3 text-[10px] font-bold text-white hover:bg-plum-700 disabled:opacity-50">{busyId === product.id ? "..." : "Simpan"}</button></div><p className="mt-1 text-[10px] text-plum-800/55">{product.stockTracked ? "Pembelian dibatasi stok" : "Belum dilacak · simpan untuk mulai melacak"}</p></td><td className="px-3 py-3">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">

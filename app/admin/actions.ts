@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { isAdminEmail } from "@/lib/auth/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -40,11 +40,31 @@ async function getAdminDb() {
 }
 
 function invalidateStorefront() {
+  updateTag("store-products");
   revalidatePath("/admin");
   revalidatePath("/admin/produk");
   revalidatePath("/");
   revalidatePath("/katalog");
   revalidatePath("/katalog/[slug]", "page");
+}
+
+export async function saveProductStock(id: string, quantity: number): Promise<AdminActionResult> {
+  if (!id || !Number.isInteger(quantity) || quantity < 0 || quantity > 999_999) {
+    return { success: false, message: "Jumlah stok harus berupa angka antara 0 dan 999.999." };
+  }
+  try {
+    const db = await getAdminDb();
+    const { data, error } = await db.from("products")
+      .update({ stock_quantity: quantity, stock_tracked: true, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) return { success: false, message: "Stok gagal diperbarui di Supabase." };
+    invalidateStorefront();
+    return { success: true, message: "Stok tersimpan dan katalog sudah diperbarui." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
 }
 
 export async function saveProduct(input: ProductInput): Promise<AdminActionResult> {
@@ -186,6 +206,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Adm
     const db = await getAdminDb();
     const { error } = await db.rpc("admin_update_order_status", { p_order_id: id, p_status: status });
     if (error) return { success: false, message: error.message.includes("Stok") ? error.message : "Status pesanan gagal diperbarui." };
+    invalidateStorefront();
     revalidatePath("/admin");
     revalidatePath("/dashboard");
     return { success: true, message: "Status pesanan diperbarui." };
