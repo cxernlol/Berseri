@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, UsersRound } from "lucide-react";
+import { FileSpreadsheet, LayoutDashboard, Package, ShoppingBag, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
   { label: "Ringkasan", href: "/admin", icon: LayoutDashboard },
   { label: "Pesanan", href: "/admin/pesanan", icon: ShoppingBag },
+  { label: "Laporan", href: "/admin/laporan", icon: FileSpreadsheet },
   { label: "Produk", href: "/admin/produk", icon: Package },
   { label: "Pelanggan", href: "/admin/pelanggan", icon: UsersRound },
 ];
