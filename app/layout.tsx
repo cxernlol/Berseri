@@ -22,9 +22,32 @@ const greatVibes = Great_Vibes({
 });
 
 export const metadata: Metadata = {
-  title: "Kembang Berseri - Florist & Buket Bunga Cantik Bandung",  
+  metadataBase: new URL("https://www.kembangberseri.my.id"),
+  title: {
+    default: "Kembang Berseri | Buket Bunga Bandung",
+    template: "%s | Kembang Berseri",
+  },
   description:
-    "Merangkai cinta dalam setiap buket. Toko bunga segar di Bandung untuk wisuda, ulang tahun, anniversary, pernikahan, dan momen spesial lainnya.",
+    "Pesan buket bunga segar Kembang Berseri untuk wisuda, ulang tahun, pernikahan, dan momen spesial. Dirangkai dengan cermat di Bandung.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "/",
+    siteName: "Kembang Berseri",
+    title: "Kembang Berseri | Buket Bunga Bandung",
+    description:
+      "Pesan buket bunga segar Kembang Berseri untuk wisuda, ulang tahun, pernikahan, dan momen spesial. Dirangkai dengan cermat di Bandung.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Kembang Berseri | Buket Bunga Bandung",
+    description:
+      "Pesan buket bunga segar Kembang Berseri untuk wisuda, ulang tahun, pernikahan, dan momen spesial. Dirangkai dengan cermat di Bandung.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function RootLayout({
