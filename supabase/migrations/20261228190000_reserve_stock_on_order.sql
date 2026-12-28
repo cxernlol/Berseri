@@ -188,7 +188,14 @@ begin
     end loop;
   end if;
 
-  update public.orders set status = p_status, updated_at = now() where id = p_order_id;
+  update public.orders
+  set status = p_status,
+      payment_status = case
+        when p_status = 'cancelled' and payment_status = 'unpaid' then 'failed'
+        else payment_status
+      end,
+      updated_at = now()
+  where id = p_order_id;
 end;
 $$;
 

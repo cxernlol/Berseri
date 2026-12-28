@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -15,7 +15,6 @@ import {
   updateOrderStatus,
   updatePaymentStatus,
   deleteCustomerAccount,
-  saveProductStock,
   type ProductInput,
 } from "@/app/admin/actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -90,6 +89,12 @@ const nextOrderStatuses: Record<string, string[]> = {
   completed: [],
   cancelled: [],
 };
+const orderStatusActionLabel: Record<string, string> = {
+  confirmed: "Konfirmasi pesanan",
+  preparing: "Mulai siapkan",
+  completed: "Tandai selesai",
+  cancelled: "Batalkan pesanan",
+};
 
 type AdminView = "overview" | "orders" | "products" | "customers";
 type AdminOverview = {
@@ -97,7 +102,7 @@ type AdminOverview = {
   activeProductCount: number;
   customerCount: number;
   pendingOrderCount: number;
-  charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number }[]>;
+  charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[]>;
 };
 
 export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview }: {
@@ -110,7 +115,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const router = useRouter();
   const { showToast } = useToast();
   const [productDraft, setProductDraft] = useState<ProductInput | null>(null);
-  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [originalProductImage, setOriginalProductImage] = useState<string | null>(null);
   const [stagedImagePath, setStagedImagePath] = useState<string | null>(null);
   const [stagedImageUrl, setStagedImageUrl] = useState<string | null>(null);
@@ -118,7 +122,32 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [customerSearch, setCustomerSearch] = useState("");
+  const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
+  const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
   const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
+  const deleteHoldInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const deleteHoldStartedAt = useRef(0);
+  const deleteHoldCompleted = useRef(false);
+
+  useEffect(() => () => {
+    if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
+  }, []);
+
+  useEffect(() => {
+    if (!customerToDelete) return;
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && busyId !== customerToDelete.id) {
+        if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
+        deleteHoldInterval.current = null;
+        deleteHoldStartedAt.current = 0;
+        deleteHoldCompleted.current = false;
+        setDeleteHoldProgress(0);
+        setCustomerToDelete(null);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [customerToDelete, busyId]);
 
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -217,23 +246,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
-  async function submitStock(product: AdminProduct) {
-    if (!product.id) return;
-    const rawQuantity = stockDrafts[product.id] ?? (product.stockTracked ? String(product.stockQuantity) : "");
-    if (!/^\d{1,6}$/.test(rawQuantity)) {
-      showToast("Masukkan jumlah stok aktual, dari 0 sampai 999.999.", "error");
-      return;
-    }
-    setBusyId(product.id);
-    const result = await saveProductStock(product.id, Number(rawQuantity));
-    setBusyId(null);
-    showToast(result.message, result.success ? "success" : "error");
-    if (result.success) {
-      setStockDrafts((current) => ({ ...current, [product.id!]: rawQuantity }));
-      router.refresh();
-    }
-  }
-
   async function removeProduct(product: AdminProduct) {
     if (!product.id || !window.confirm(`Hapus produk “${product.nama}” secara permanen?`)) return;
     setBusyId(product.id);
@@ -243,13 +255,56 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
-  async function removeCustomer(customer: AdminCustomer) {
-    if (!window.confirm(`Hapus akun ${customer.name}? Lanjutkan hanya jika pelanggan memang meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini.`)) return;
+  function closeCustomerDeleteDialog() {
+    if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
+    deleteHoldInterval.current = null;
+    deleteHoldStartedAt.current = 0;
+    deleteHoldCompleted.current = false;
+    setDeleteHoldProgress(0);
+    setCustomerToDelete(null);
+  }
+
+  async function deleteCustomer(customer: AdminCustomer) {
     setBusyId(customer.id);
     const result = await deleteCustomerAccount(customer.id);
     setBusyId(null);
+    closeCustomerDeleteDialog();
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) router.refresh();
+  }
+
+  function startCustomerDeleteHold(customer: AdminCustomer) {
+    if (busyId === customer.id || deleteHoldInterval.current || deleteHoldCompleted.current) return;
+    deleteHoldStartedAt.current = Date.now();
+    deleteHoldInterval.current = setInterval(() => {
+      const progress = Math.min(1, (Date.now() - deleteHoldStartedAt.current) / 3400);
+      setDeleteHoldProgress(progress);
+      if (progress >= 1) {
+        if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
+        deleteHoldInterval.current = null;
+        deleteHoldCompleted.current = true;
+        void deleteCustomer(customer);
+      }
+    }, 24);
+  }
+
+  function stopCustomerDeleteHold() {
+    if (deleteHoldCompleted.current) return;
+    if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
+    deleteHoldInterval.current = null;
+    deleteHoldStartedAt.current = 0;
+    setDeleteHoldProgress(0);
+  }
+
+  function handleDeletePointerDown(event: PointerEvent<HTMLButtonElement>, customer: AdminCustomer) {
+    event.preventDefault();
+    startCustomerDeleteHold(customer);
+  }
+
+  function handleDeleteKeyDown(event: KeyboardEvent<HTMLButtonElement>, customer: AdminCustomer) {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) startCustomerDeleteHold(customer);
   }
 
   const visibleCustomers = customers.filter((customer) => `${customer.name} ${customer.email ?? ""} ${customer.phone}`.toLowerCase().includes(customerSearch.trim().toLowerCase()));
@@ -310,17 +365,16 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
                     <p className="mt-2 text-xs font-medium text-plum-900">{order.customerName} <span className="font-normal text-plum-800">· {order.customerPhone}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</span></p>
                     <p className="mt-1 text-[11px] text-plum-800">{new Date(order.createdAt).toLocaleString("id-ID")} · {order.paymentMethod}</p>
                     <ul className="mt-3 divide-y divide-plum-50 text-xs text-plum-900">{order.items.map((item, index) => <li key={`${order.id}-${index}`} className="flex flex-wrap justify-between gap-x-4 py-1.5 first:pt-0"><span>{item.name} × {item.quantity}</span><span className="font-medium tabular-nums">{formatRupiah(item.lineTotal)}</span></li>)}</ul>
-                    {(order.deliveryAddress || order.deliveryDate || order.notes) ? <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-xl bg-pastel-bg px-3 py-2.5 text-[11px] sm:grid-cols-2"><div><dt className="font-semibold text-plum-800">Alamat kirim</dt><dd className="mt-0.5 text-plum-950">{[order.deliveryAddress, order.deliveryCity, order.deliveryPostalCode].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div><div><dt className="font-semibold text-plum-800">Jadwal kirim</dt><dd className="mt-0.5 text-plum-950">{[order.deliveryDate, order.deliveryTime].filter(Boolean).join(" · ") || "Belum ditentukan"}</dd></div>{order.notes ? <div className="sm:col-span-2"><dt className="font-semibold text-plum-800">Catatan</dt><dd className="mt-0.5 text-plum-950">{order.notes}</dd></div> : null}</dl> : null}
+                    {(order.deliveryAddress || order.notes) ? <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-xl bg-pastel-bg px-3 py-2.5 text-[11px] sm:grid-cols-2"><div><dt className="font-semibold text-plum-800">Alamat kirim</dt><dd className="mt-0.5 text-plum-950">{[order.deliveryAddress, order.deliveryCity, order.deliveryPostalCode].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div><div><dt className="font-semibold text-plum-800">Estimasi persiapan</dt><dd className="mt-0.5 text-plum-950">Pre-order 3–5 hari</dd></div>{order.notes ? <div className="sm:col-span-2"><dt className="font-semibold text-plum-800">Catatan</dt><dd className="mt-0.5 text-plum-950">{order.notes}</dd></div> : null}</dl> : null}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-plum-100 pt-3 lg:min-w-40 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
                     <p className="text-sm font-bold text-plum-950 tabular-nums">{formatRupiah(order.total)}</p>
                     <div className="flex flex-wrap gap-2 lg:justify-end">
-                      {nextOrderStatuses[order.status]?.length ? <label className="sr-only" htmlFor={`order-status-${order.id}`}>Ubah status pesanan {order.orderNumber}</label> : null}
-                      {nextOrderStatuses[order.status]?.length ? <select id={`order-status-${order.id}`} aria-label={`Ubah status ${order.orderNumber}`} className="min-h-9 rounded-lg border border-plum-200 bg-white px-2.5 text-xs font-semibold text-plum-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600" value="" disabled={busyId === order.id} onChange={(event) => { if (event.target.value) void changeOrderStatus(order.id, event.target.value); }}><option value="" disabled>Ubah status</option>{nextOrderStatuses[order.status].map((status) => <option key={status} value={status}>{orderStatusLabel[status]}</option>)}</select> : null}
                       {order.status !== "cancelled" && order.status !== "completed" ? <button type="button" disabled={busyId === order.id} onClick={() => void changePaymentStatus(order.id, order.paymentStatus === "paid" ? "unpaid" : "paid")} className="min-h-9 cursor-pointer rounded-full border border-plum-300 px-3 text-[11px] font-bold text-plum-900 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 disabled:opacity-50">Tandai {order.paymentStatus === "paid" ? "belum dibayar" : "dibayar"}</button> : null}
                     </div>
                   </div>
                 </div>
+                {nextOrderStatuses[order.status]?.length ? <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-plum-100 pt-3"><span className="mr-1 text-[11px] font-semibold text-plum-800">Ubah status:</span>{nextOrderStatuses[order.status].map((status) => <button key={status} type="button" disabled={busyId === order.id} onClick={() => void changeOrderStatus(order.id, status)} className={`min-h-9 cursor-pointer rounded-full px-3.5 text-[11px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 ${status === "cancelled" ? "border border-red-300 text-red-800 hover:bg-red-50 focus-visible:outline-red-700" : "bg-plum-600 text-white hover:bg-plum-700 focus-visible:outline-plum-700"}`}>{busyId === order.id ? "Menyimpan…" : orderStatusActionLabel[status] ?? orderStatusLabel[status]}</button>)}</div> : null}
               </article>
             ))}
           </div>
@@ -335,35 +389,58 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Field label="Nama produk"><input required maxLength={120} className={inputClass} value={productDraft.nama} onChange={(event) => setProductDraft({ ...productDraft, nama: event.target.value })} /></Field>
             <Field label="Slug URL"><input required pattern="[a-z0-9]+(-[a-z0-9]+)*" className={inputClass} value={productDraft.slug} onChange={(event) => setProductDraft({ ...productDraft, slug: event.target.value })} placeholder="buket-mawar-merah" /></Field>
-            <div className="space-y-3">
-              <label className="block text-[11px] font-semibold text-plum-800/75">Unggah foto (maks. 5 MB)
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingImage || saving} onChange={uploadProductImage} className="mt-1.5 block min-h-10 w-full cursor-pointer rounded-xl border border-plum-200 bg-white px-2 py-2 text-[10px] text-plum-800 file:mr-2 file:rounded-full file:border-0 file:bg-plum-50 file:px-3 file:py-1 file:text-[10px] file:font-bold file:text-plum-700" />
-              </label>
-              {uploadingImage ? <p className="text-[10px] font-semibold text-plum-600">Mengunggah foto...</p> : null}
-              <Field label="Atau masukkan URL gambar"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => setProductDraft({ ...productDraft, gambar: event.target.value })} /></Field>
-              {productImagePreview ? <div className="relative h-28 w-28 overflow-hidden rounded-xl border border-plum-100 bg-white"><Image src={productImagePreview} alt={`Pratinjau ${productDraft.nama || "foto produk"}`} fill sizes="112px" className="object-cover" /></div> : null}
-            </div>
+            <section className="rounded-xl border border-plum-100 bg-white p-3 sm:col-span-2 xl:col-span-3" aria-label="Foto produk">
+              <div className="grid gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:items-center">
+                <div className="relative aspect-square w-full max-w-[104px] overflow-hidden rounded-xl border border-plum-100 bg-pastel-bg">
+                  {productImagePreview ? <Image src={productImagePreview} alt={`Pratinjau ${productDraft.nama || "foto produk"}`} fill sizes="104px" className="object-cover" /> : <div className="grid h-full place-items-center px-2 text-center text-[10px] text-plum-700/65">Pratinjau foto produk</div>}
+                </div>
+                <div className="grid gap-3 md:grid-cols-2 md:items-end">
+                  <label className="block text-[11px] font-semibold text-plum-800/75">Unggah foto (maks. 5 MB)
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingImage || saving} onChange={uploadProductImage} className="mt-1.5 block min-h-10 w-full cursor-pointer rounded-xl border border-plum-200 bg-white px-2 py-2 text-[10px] text-plum-800 file:mr-2 file:rounded-full file:border-0 file:bg-plum-50 file:px-3 file:py-1 file:text-[10px] file:font-bold file:text-plum-700" />
+                  </label>
+                  <Field label="Atau masukkan URL gambar"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => setProductDraft({ ...productDraft, gambar: event.target.value })} /></Field>
+                  {uploadingImage ? <p className="text-[11px] font-semibold text-plum-700 md:col-span-2">Mengunggah foto...</p> : null}
+                </div>
+              </div>
+            </section>
             <Field label="Harga jual (Rp)"><input required type="number" min={0} step={1000} className={inputClass} value={productDraft.harga} onChange={(event) => setProductDraft({ ...productDraft, harga: Number(event.target.value) })} /></Field>
             <Field label="Harga awal (opsional)"><input type="number" min={productDraft.harga} step={1000} className={inputClass} value={productDraft.hargaAsli ?? ""} onChange={(event) => setProductDraft({ ...productDraft, hargaAsli: event.target.value ? Number(event.target.value) : null })} /></Field>
             <Field label="Label (opsional)"><input maxLength={80} className={inputClass} value={productDraft.label ?? ""} onChange={(event) => setProductDraft({ ...productDraft, label: event.target.value || null })} placeholder="Terlaris" /></Field>
-            <Field label="Stok saat ini"><input required type="number" min={0} step={1} className={inputClass} value={productDraft.stockQuantity} onChange={(event) => setProductDraft({ ...productDraft, stockQuantity: Number(event.target.value), stockTracked: true })} /></Field>
-            <label className="flex min-h-10 items-center gap-2 self-end rounded-xl border border-plum-200 bg-white px-3 py-2 text-xs font-semibold text-plum-800"><input type="checkbox" checked={productDraft.stockTracked} onChange={(event) => setProductDraft({ ...productDraft, stockTracked: event.target.checked })} /> Batasi pembelian sesuai stok</label>
-            <fieldset className="text-[11px] font-semibold text-plum-800/75"><legend>Kategori</legend><div className="flex flex-wrap gap-2 pt-2">{categories.map((category) => <label key={category} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-plum-100 bg-white px-2.5 py-1.5 text-[10px] font-semibold"><input type="checkbox" checked={productDraft.kategori.includes(category)} onChange={(event) => setProductDraft({ ...productDraft, kategori: event.target.checked ? [...productDraft.kategori, category] : productDraft.kategori.filter((value) => value !== category) })} />{category}</label>)}</div></fieldset>
-            <Field label="Deskripsi"><textarea required maxLength={3000} rows={3} className={inputClass} value={productDraft.deskripsi} onChange={(event) => setProductDraft({ ...productDraft, deskripsi: event.target.value })} /></Field>
-            <Field label="Makna bunga"><textarea maxLength={3000} rows={3} className={inputClass} value={productDraft.maknaBunga} onChange={(event) => setProductDraft({ ...productDraft, maknaBunga: event.target.value })} /></Field>
-            <Field label="Isi paket (satu per baris)"><textarea rows={3} className={inputClass} value={productDraft.isiPaket.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, isiPaket: event.target.value.split("\n") })} /></Field>
-            <Field label="Opsi kustomisasi (satu per baris)"><textarea rows={3} className={inputClass} value={productDraft.pilihanKustomisasi.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, pilihanKustomisasi: event.target.value.split("\n") })} /></Field>
+            <Field label="Stok saat ini"><input required type="number" min={0} max={999999} step={1} className={inputClass} value={productDraft.stockQuantity} onChange={(event) => setProductDraft({ ...productDraft, stockQuantity: Number(event.target.value), stockTracked: true })} /></Field>
+            <label className="mt-5 flex min-h-10 items-center gap-2 rounded-xl border border-plum-200 bg-white px-3 py-2 text-xs font-semibold text-plum-900"><input type="checkbox" checked={productDraft.stockTracked} onChange={(event) => setProductDraft({ ...productDraft, stockTracked: event.target.checked })} /> Batasi pembelian sesuai stok</label>
+            <fieldset className="text-[11px] font-semibold text-plum-800/75 xl:col-span-2"><legend>Kategori</legend><div className="flex flex-wrap gap-2 pt-2">{categories.map((category) => <label key={category} className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-plum-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-plum-900"><input type="checkbox" checked={productDraft.kategori.includes(category)} onChange={(event) => setProductDraft({ ...productDraft, kategori: event.target.checked ? [...productDraft.kategori, category] : productDraft.kategori.filter((value) => value !== category) })} />{category}</label>)}</div></fieldset>
+            <div className="xl:col-span-3"><Field label="Deskripsi produk"><textarea required maxLength={3000} rows={8} placeholder="Jelaskan rangkaian, jenis bunga, ukuran, warna, dan detail yang membantu pelanggan memilih." className={`${inputClass} min-h-48 resize-y leading-6`} value={productDraft.deskripsi} onChange={(event) => setProductDraft({ ...productDraft, deskripsi: event.target.value })} /><span className="mt-1 block text-right text-[10px] font-normal text-plum-700/70">{productDraft.deskripsi.length}/3000 karakter</span></Field></div>
+            <Field label="Makna bunga"><textarea maxLength={3000} rows={5} className={`${inputClass} min-h-32 resize-y leading-5`} value={productDraft.maknaBunga} onChange={(event) => setProductDraft({ ...productDraft, maknaBunga: event.target.value })} /></Field>
+            <Field label="Isi paket (satu per baris)"><textarea rows={5} className={`${inputClass} min-h-32 resize-y leading-5`} value={productDraft.isiPaket.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, isiPaket: event.target.value.split("\n") })} /></Field>
+            <Field label="Opsi kustomisasi (satu per baris)"><textarea rows={5} className={`${inputClass} min-h-32 resize-y leading-5`} value={productDraft.pilihanKustomisasi.join("\n")} onChange={(event) => setProductDraft({ ...productDraft, pilihanKustomisasi: event.target.value.split("\n") })} /></Field>
           </div>
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/50"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok Supabase</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-50">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-900">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/50">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap">{formatRupiah(product.harga)}</td><td className="px-3 py-3"><div className="flex min-w-44 items-center gap-2"><input aria-label={`Stok ${product.nama}`} type="number" min={0} max={999999} step={1} value={stockDrafts[product.id!] ?? (product.stockTracked ? String(product.stockQuantity) : "")} placeholder="Masukkan stok" onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id!]: event.target.value }))} className="min-h-9 w-24 rounded-lg border border-plum-200 bg-white px-2.5 text-xs tabular-nums outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /><span className="whitespace-nowrap text-[10px] text-plum-800/60">unit</span><button type="button" disabled={busyId === product.id} onClick={() => void submitStock(product)} className="min-h-9 cursor-pointer rounded-full bg-plum-600 px-3 text-[10px] font-bold text-white hover:bg-plum-700 disabled:opacity-50">{busyId === product.id ? "..." : "Simpan"}</button></div><p className="mt-1 text-[10px] text-plum-800/55">{product.stockTracked ? "Pembelian dibatasi stok" : "Belum dilacak · simpan untuk mulai melacak"}</p></td><td className="px-3 py-3">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-700 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
+        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="customers-title" className="text-lg font-bold">Pelanggan</h2><label className="relative block w-full sm:max-w-xs"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" /><input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" /></label></div>
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pelanggan tersimpan."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><button type="button" disabled={busyId === customer.id} onClick={() => void removeCustomer(customer)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />{busyId === customer.id ? "Menghapus..." : "Hapus akun"}</button></td></tr>)}</tbody></table></div>}
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pelanggan tersimpan."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString("id-ID")}</td><td className="px-3 py-3"><button type="button" disabled={busyId === customer.id} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus akun</button></td></tr>)}</tbody></table></div>}
       </section> : null}
+
+      {customerToDelete ? <div className="fixed inset-0 z-[100] grid place-items-center bg-plum-950/50 px-4 py-8 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget && busyId !== customerToDelete.id) closeCustomerDeleteDialog(); }}>
+        <section role="alertdialog" aria-modal="true" aria-labelledby="delete-customer-title" aria-describedby="delete-customer-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
+          <h2 id="delete-customer-title" className="text-center text-lg font-bold text-plum-950">Apakah ingin men-delete user ini?</h2>
+          <p className="mt-3 text-center text-sm font-semibold text-plum-900">{customerToDelete.name}</p>
+          <p id="delete-customer-description" className="mt-2 text-center text-xs leading-5 text-plum-800">Lanjutkan hanya jika pelanggan telah meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini.</p>
+          <p className="mt-4 text-center text-[11px] font-semibold text-red-800">Tekan dan tahan tombol Delete selama 3,4 detik.</p>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <button type="button" disabled={busyId === customerToDelete.id} onPointerDown={(event) => handleDeletePointerDown(event, customerToDelete)} onPointerUp={stopCustomerDeleteHold} onPointerCancel={stopCustomerDeleteHold} onPointerLeave={stopCustomerDeleteHold} onKeyDown={(event) => handleDeleteKeyDown(event, customerToDelete)} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopCustomerDeleteHold(); }} onBlur={stopCustomerDeleteHold} aria-label={busyId === customerToDelete.id ? "Menghapus akun" : `Tekan dan tahan untuk menghapus akun ${customerToDelete.name}`} className="relative min-h-11 min-w-28 overflow-hidden rounded-xl bg-red-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70">
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-red-500 transition-[width] duration-75 ease-linear" style={{ width: `${deleteHoldProgress * 100}%` }} />
+              <span className="relative">{busyId === customerToDelete.id ? "Menghapus…" : deleteHoldProgress > 0 ? "Tahan…" : "Delete"}</span>
+            </button>
+            <button type="button" disabled={busyId === customerToDelete.id} onClick={closeCustomerDeleteDialog} className="min-h-11 min-w-28 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 py-2.5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg disabled:opacity-50">Cancel</button>
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-red-100" role="progressbar" aria-label="Durasi tahan untuk menghapus" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(deleteHoldProgress * 100)}><div className="h-full rounded-full bg-red-600 transition-[width] duration-75 ease-linear" style={{ width: `${deleteHoldProgress * 100}%` }} /></div>
+        </section>
+      </div> : null}
     </>
   );
 }
@@ -378,10 +455,10 @@ function Metric({ title, value, note, icon: Icon }: { title: string; value: numb
   return <article className="rounded-2xl border border-plum-100 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-plum-800/60">{title}</span><Icon aria-hidden="true" className="h-4 w-4 text-plum-500" /></div><p className="mt-3 text-2xl font-bold">{value}</p><p className="mt-1 text-[10px] text-plum-800/50">{note}</p></article>;
 }
 
-function OrderChart({ values }: { values: { label: string; detail: string; count: number }[] }) {
+function OrderChart({ values }: { values: { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[] }) {
   const max = Math.max(1, ...values.map((value) => value.count));
   const showValues = values.length === 7;
-  return <div className="grid h-48 items-end gap-1 border-b border-plum-100 px-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>{values.map((value, index) => <div key={`${value.label}-${index}`} title={`${value.detail}: ${value.count} pesanan`} aria-label={`${value.detail}: ${value.count} pesanan`} className="flex h-full min-w-0 cursor-help flex-col items-center justify-end gap-2"><span className="text-[9px] font-semibold text-plum-700">{showValues ? value.count : ""}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height] duration-300 ease-out" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/55 sm:text-[10px]">{value.label}</span></div>)}</div>;
+  return <div className="grid h-48 items-end gap-1 border-b border-plum-100 px-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>{values.map((value, index) => <div key={`${value.label}-${index}`} tabIndex={0} role="group" aria-describedby={`order-chart-tooltip-${index}`} aria-label={`${value.detail}. Pesanan: ${value.count}; produk terjual: ${value.productCount}; stok berkurang: ${value.stockReducedCount}.`} className="group relative flex h-full min-w-0 cursor-help flex-col items-center justify-end gap-2 outline-none focus-visible:ring-2 focus-visible:ring-plum-500 focus-visible:ring-offset-2"><div id={`order-chart-tooltip-${index}`} role="tooltip" className={`pointer-events-none absolute bottom-12 z-20 w-48 rounded-xl border border-plum-200 bg-white p-3 text-left text-[11px] text-plum-950 opacity-0 shadow-xl transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${index < 3 ? "left-0" : index >= values.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2"}`}><p className="font-bold">{value.detail}</p><p className="mt-2 flex justify-between gap-3"><span>Pesanan</span><span className="font-bold tabular-nums">{value.count}</span></p><p className="mt-1 flex justify-between gap-3"><span>Produk terjual</span><span className="font-bold tabular-nums">{value.productCount}</span></p><p className="mt-1 flex justify-between gap-3"><span>Stok berkurang</span><span className="font-bold tabular-nums">{value.stockReducedCount}</span></p></div><span className="text-[9px] font-semibold text-plum-700">{showValues ? value.count : ""}</span><div className="flex h-32 w-full items-end"><div className="mx-auto w-full max-w-10 rounded-t-lg bg-plum-400 transition-[height] duration-300 ease-out" style={{ height: `${value.count ? Math.max(8, value.count / max * 100) : 3}%` }} /></div><span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/55 sm:text-[10px]">{value.label}</span></div>)}</div>;
 }
 
 function EmptyState({ text }: { text: string }) {
