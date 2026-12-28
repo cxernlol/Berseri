@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getMidtransConfig, verifyMidtransSignature } from "@/lib/midtrans";
+import { getMidtransConfig, isMidtransPaid, midtransAuthHeader, verifyMidtransSignature } from "@/lib/midtrans";
 
 type MidtransNotification = {
   order_id?: string;
@@ -12,7 +13,7 @@ type MidtransNotification = {
 };
 
 export async function POST(request: Request) {
-  const { serverKey } = getMidtransConfig();
+  const { serverKey, coreApiUrl } = getMidtransConfig();
   if (!serverKey) return NextResponse.json({ error: "Midtrans not configured" }, { status: 503 });
 
   let body: MidtransNotification;
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const { order_id, status_code, gross_amount, signature_key, transaction_status, fraud_status } = body;
+  const { order_id, status_code, gross_amount, signature_key, transaction_status } = body;
   if (!order_id || !status_code || !gross_amount || !signature_key || !transaction_status) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
@@ -41,33 +42,40 @@ export async function POST(request: Request) {
   if (lookupError) return NextResponse.json({ error: "Database error" }, { status: 503 });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
+  // Notifications can be duplicated or arrive out of order. Confirm the
+  // current transaction state with Midtrans before mutating order/stock data.
+  const statusResponse = await fetch(`${coreApiUrl}/${encodeURIComponent(order_id)}/status`, {
+    headers: { Accept: "application/json", Authorization: midtransAuthHeader(serverKey) },
+  });
+  const current = (await statusResponse.json().catch(() => null)) as
+    | { transaction_status?: string; fraud_status?: string }
+    | null;
+  if (!statusResponse.ok || !current?.transaction_status) {
+    return NextResponse.json({ error: "Unable to verify current Midtrans status" }, { status: 503 });
+  }
+
+  const currentStatus = current.transaction_status;
   const isPaid =
-    transaction_status === "settlement" ||
-    (transaction_status === "capture" && (!fraud_status || fraud_status === "accept"));
+    isMidtransPaid(currentStatus, current.fraud_status);
 
   if (isPaid) {
-    const { error } = await db
-      .from("orders")
-      .update({ payment_status: "paid", updated_at: new Date().toISOString() })
-      .eq("id", order.id);
+    const { error } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "paid" });
     if (error) return NextResponse.json({ error: "Failed to update payment status" }, { status: 503 });
-
-    if (order.status === "pending_confirmation") {
-      // Reserve stock when payment succeeds; don't fail the webhook if stock was depleted manually.
-      await db.rpc("admin_update_order_status", { p_order_id: order.id, p_status: "confirmed" });
-    }
-  } else if (transaction_status === "refund" || transaction_status === "partial_refund") {
+    revalidateTag("store-products", { expire: 0 });
+  } else if (currentStatus === "refund" || currentStatus === "partial_refund") {
     const { error } = await db
       .from("orders")
       .update({ payment_status: "refunded", updated_at: new Date().toISOString() })
       .eq("id", order.id);
     if (error) return NextResponse.json({ error: "Failed to update refund status" }, { status: 503 });
   } else if (
-    (transaction_status === "deny" || transaction_status === "cancel" || transaction_status === "expire") &&
+    (currentStatus === "deny" || currentStatus === "cancel" || currentStatus === "expire" || currentStatus === "failure") &&
     order.payment_status === "unpaid" &&
     (order.status === "pending_confirmation" || order.status === "confirmed")
   ) {
-    await db.rpc("admin_update_order_status", { p_order_id: order.id, p_status: "cancelled" });
+    const { error } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "failed" });
+    if (error) return NextResponse.json({ error: "Failed to expire payment" }, { status: 503 });
+    revalidateTag("store-products", { expire: 0 });
   }
 
   return NextResponse.json({ received: true });

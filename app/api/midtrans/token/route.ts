@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getMidtransConfig, MIDTRANS_ENABLED_PAYMENTS } from "@/lib/midtrans";
+import { formatMidtransTimestamp, getMidtransConfig, MIDTRANS_ENABLED_PAYMENTS, MIDTRANS_PAYMENT_EXPIRY_MINUTES, parseMidtransExpiryTime } from "@/lib/midtrans";
 
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
 
@@ -31,6 +31,8 @@ export async function POST(request: Request) {
   const customer = Array.isArray(order.customers) ? order.customers[0] : order.customers;
   const enabledPayments = MIDTRANS_ENABLED_PAYMENTS[order.payment_method];
   const origin = request.headers.get("origin") || (request.headers.get("host") ? `https://${request.headers.get("host")}` : "");
+  const expiryStart = new Date();
+  const expiryAt = new Date(expiryStart.getTime() + MIDTRANS_PAYMENT_EXPIRY_MINUTES * 60_000).toISOString();
 
   const midtransRes = await fetch(snapApiUrl, {
     method: "POST",
@@ -43,6 +45,11 @@ export async function POST(request: Request) {
       transaction_details: {
         order_id: order.order_number,
         gross_amount: order.total_amount,
+      },
+      expiry: {
+        start_time: formatMidtransTimestamp(expiryStart),
+        duration: MIDTRANS_PAYMENT_EXPIRY_MINUTES,
+        unit: "minutes",
       },
       ...(origin ? { callbacks: { finish: `${origin}/checkout/selesai` } } : {}),
       ...(enabledPayments ? { enabled_payments: enabledPayments } : {}),
@@ -59,7 +66,7 @@ export async function POST(request: Request) {
   });
 
   const payload = (await midtransRes.json().catch(() => null)) as
-    | { token?: string; redirect_url?: string; error_messages?: string[] }
+    | { token?: string; redirect_url?: string; expiry_time?: string; error_messages?: string[] }
     | null;
 
   if (!midtransRes.ok || !payload?.token) {
@@ -67,5 +74,10 @@ export async function POST(request: Request) {
     return fail(msg, 502);
   }
 
-  return NextResponse.json({ token: payload.token, redirectUrl: payload.redirect_url ?? null });
+  const confirmedExpiryAt = parseMidtransExpiryTime(payload.expiry_time) ?? expiryAt;
+  await createSupabaseAdminClient().from("orders")
+    .update({ payment_expires_at: confirmedExpiryAt, updated_at: new Date().toISOString() })
+    .eq("order_number", order.order_number);
+
+  return NextResponse.json({ token: payload.token, redirectUrl: payload.redirect_url ?? null, expiryAt: confirmedExpiryAt });
 }

@@ -40,12 +40,11 @@ export function AdminShell({ email, sidebarContent, children }: { email: string;
         </aside>
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-8 lg:px-10">
           <header className="mb-6 flex flex-col gap-4 border-b border-plum-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div><p className="text-xs font-semibold text-plum-800/55">Kembang Berseri <span className="px-1">/</span> Admin</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Dashboard toko</h1><p className="mt-1 text-sm text-plum-800/65">Kelola pesanan, katalog, stok, dan pelanggan.</p></div>
+            <div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard toko</h1><p className="mt-1 text-sm text-plum-800/75">Kelola pesanan, katalog, stok, dan pelanggan.</p></div>
             <div className="flex items-center gap-3 lg:hidden"><span className="hidden max-w-52 truncate rounded-full border border-plum-100 bg-white px-4 py-2 text-xs font-medium text-plum-800/65 sm:inline-block">{email}</span><DashboardSignOut /></div>
           </header>
           <AdminNavigation mobile />
           {children}
-          <p className="mt-8 text-center text-[11px] text-plum-800/45">Dashboard admin Kembang Berseri</p>
         </main>
       </div>
     </div>

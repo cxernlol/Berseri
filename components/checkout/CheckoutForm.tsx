@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Copy,
   RefreshCw,
+  XCircle,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
@@ -55,6 +56,32 @@ function loadSnapScript(clientKey: string): Promise<void> {
   });
 }
 
+function PaymentExpiryNotice({ expiresAt, paid, failed }: { expiresAt: string | null; paid: boolean; failed: boolean }) {
+  const [millisecondsLeft, setMillisecondsLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const update = () => setMillisecondsLeft(Math.max(0, new Date(expiresAt).getTime() - Date.now()));
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+
+  if (!expiresAt) return null;
+  const expiryDate = new Date(expiresAt);
+  if (Number.isNaN(expiryDate.getTime())) return null;
+  const totalSeconds = Math.floor((millisecondsLeft ?? 0) / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const countdown = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+
+  return <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[11px] text-amber-950">
+    <p className="font-semibold">Batas pembayaran: {expiryDate.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })} WIB</p>
+    {!paid && !failed ? <p aria-live="polite" className="mt-0.5">{millisecondsLeft === null ? "Menghitung waktu pembayaran…" : millisecondsLeft === 0 ? "Batas waktu tercapai. Menunggu konfirmasi status dari Midtrans." : `Sisa waktu ${countdown}`}</p> : null}
+  </div>;
+}
+
 export function CheckoutForm() {
   const { items, totalItems, subtotal, potonganDiskon, totalHarga, voucherCode, clearCart, isLoaded } =
     useCart();
@@ -83,8 +110,9 @@ export function CheckoutForm() {
     vaNumber: string | null;
     vaBank: string | null;
     qrUrl: string | null;
-    expiryTime: string | null;
+    expiryAt: string | null;
     paid: boolean;
+    failed: boolean;
   } | null>(null);
 
   const checkPaymentStatus = async (orderNumber: string, silent = false) => {
@@ -92,10 +120,13 @@ export function CheckoutForm() {
     try {
       const res = await fetch(`/api/midtrans/status?orderNumber=${encodeURIComponent(orderNumber)}`);
       if (!res.ok) return;
-      const data = (await res.json()) as { paid?: boolean };
+      const data = (await res.json()) as { paid?: boolean; failed?: boolean };
       if (data.paid) {
         setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
         showToast("Pembayaran berhasil!", "success");
+      } else if (data.failed) {
+        setOrderComplete((prev) => (prev ? { ...prev, failed: true } : prev));
+        showToast("Pembayaran gagal atau sudah kedaluwarsa.", "error");
       } else if (!silent) {
         showToast("Pembayaran belum diterima. Coba lagi setelah transfer/scan.", "info");
       }
@@ -105,13 +136,13 @@ export function CheckoutForm() {
   };
 
   useEffect(() => {
-    if (!orderComplete || orderComplete.paid || (!orderComplete.vaNumber && !orderComplete.qrUrl)) return;
+    if (!orderComplete || orderComplete.paid || orderComplete.failed || (!orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken)) return;
     const id = setInterval(() => {
       void checkPaymentStatus(orderComplete.orderNumber, true);
     }, 5000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderComplete?.orderNumber, orderComplete?.paid, orderComplete?.vaNumber, orderComplete?.qrUrl]);
+  }, [orderComplete?.orderNumber, orderComplete?.paid, orderComplete?.failed, orderComplete?.vaNumber, orderComplete?.qrUrl, orderComplete?.snapToken]);
 
   if (!isLoaded) {
     return (
@@ -145,15 +176,17 @@ export function CheckoutForm() {
   if (orderComplete) {
     return (
       <div className="max-w-xl mx-auto bg-white p-8 sm:p-12 rounded-3xl border border-plum-100 shadow-md text-center space-y-6 my-6">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="w-10 h-10" />
+        <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${orderComplete.failed ? "bg-red-100 text-red-700" : orderComplete.paid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
+          {orderComplete.failed ? <XCircle className="w-10 h-10" /> : <CheckCircle2 className="w-10 h-10" />}
         </div>
 
         <div className="space-y-2">
           <span className="text-xs font-bold text-plum-600 uppercase tracking-widest">
             {orderComplete.paid
               ? "Pembayaran Berhasil"
-              : orderComplete.vaNumber || orderComplete.qrUrl
+              : orderComplete.failed
+                ? "Pembayaran Gagal"
+                : orderComplete.vaNumber || orderComplete.qrUrl || orderComplete.snapToken
                 ? "Menunggu Pembayaran"
                 : "Pesanan Tersimpan"}
           </span>
@@ -166,13 +199,15 @@ export function CheckoutForm() {
           <p className="text-xs text-plum-800/60 max-w-md mx-auto">
             {orderComplete.paid
               ? "Pembayaranmu telah diterima. Tim Kembang Berseri akan segera memproses pesananmu."
-              : orderComplete.vaNumber || orderComplete.qrUrl
+              : orderComplete.failed
+                ? "Pembayaran ditolak atau melewati batas waktu. Pesanan dibatalkan dan stok telah dikembalikan."
+                : orderComplete.vaNumber || orderComplete.qrUrl || orderComplete.snapToken
                 ? "Selesaikan pembayaran di bawah ini. Status akan terbarui otomatis setelah pembayaran masuk."
                 : "Pesananmu menunggu konfirmasi dan pembayaran dari tim Kembang Berseri."}
           </p>
         </div>
 
-        {!orderComplete.paid && orderComplete.vaNumber && (
+        {!orderComplete.paid && !orderComplete.failed && orderComplete.vaNumber && (
           <div className="p-5 rounded-2xl bg-pastel-bg border border-plum-200 space-y-2.5 text-center">
             <p className="text-[11px] font-bold uppercase tracking-wider text-plum-700">
               Virtual Account {orderComplete.vaBank?.toUpperCase()}
@@ -196,13 +231,11 @@ export function CheckoutForm() {
                 <Copy className="w-4 h-4" />
               </button>
             </div>
-            {orderComplete.expiryTime && (
-              <p className="text-[11px] text-plum-800/60">Batas bayar: {orderComplete.expiryTime}</p>
-            )}
+            <PaymentExpiryNotice expiresAt={orderComplete.expiryAt} paid={orderComplete.paid} failed={orderComplete.failed} />
           </div>
         )}
 
-        {!orderComplete.paid && orderComplete.qrUrl && (
+        {!orderComplete.paid && !orderComplete.failed && orderComplete.qrUrl && (
           <div className="p-5 rounded-2xl bg-pastel-bg border border-plum-200 space-y-3 text-center">
             <p className="text-[11px] font-bold uppercase tracking-wider text-plum-700">
               Scan QRIS untuk Membayar
@@ -216,9 +249,7 @@ export function CheckoutForm() {
               alt="QRIS Pembayaran"
               className="w-48 h-48 mx-auto rounded-xl bg-white p-2 border border-plum-100"
             />
-            {orderComplete.expiryTime && (
-              <p className="text-[11px] text-plum-800/60">Batas bayar: {orderComplete.expiryTime}</p>
-            )}
+            <PaymentExpiryNotice expiresAt={orderComplete.expiryAt} paid={orderComplete.paid} failed={orderComplete.failed} />
           </div>
         )}
 
@@ -240,7 +271,7 @@ export function CheckoutForm() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          {!orderComplete.paid && (orderComplete.vaNumber || orderComplete.qrUrl) && (
+          {!orderComplete.paid && !orderComplete.failed && (orderComplete.vaNumber || orderComplete.qrUrl) && (
             <button
               type="button"
               disabled={isCheckingStatus}
@@ -251,10 +282,10 @@ export function CheckoutForm() {
               <span>{isCheckingStatus ? "Memeriksa..." : "Cek Status Pembayaran"}</span>
             </button>
           )}
-          {!orderComplete.paid && orderComplete.snapToken && (
+          {!orderComplete.paid && !orderComplete.failed && orderComplete.snapToken && (
             <button
               type="button"
-              onClick={() => void openSnap(orderComplete.snapToken!)}
+              onClick={() => void openSnap(orderComplete.snapToken!, orderComplete.orderNumber)}
               className="w-full sm:w-auto px-6 py-3 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-xs cursor-pointer"
             >
               Bayar Sekarang
@@ -271,13 +302,14 @@ export function CheckoutForm() {
     );
   }
 
-  const openSnap = async (token: string) => {
+  const openSnap = async (token: string, orderNumber: string) => {
     const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim();
     if (!clientKey) return;
     await loadSnapScript(clientKey);
     window.snap?.pay(token, {
       onSuccess: () => {
         setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
+        void checkPaymentStatus(orderNumber, true);
         showToast("Pembayaran berhasil!", "success");
       },
       onPending: () => showToast("Menunggu penyelesaian pembayaran.", "info"),
@@ -309,7 +341,7 @@ export function CheckoutForm() {
     let vaNumber: string | null = null;
     let vaBank: string | null = null;
     let qrUrl: string | null = null;
-    let expiryTime: string | null = null;
+    let expiryAt: string | null = null;
 
     let paymentError: string | null = null;
     if (form.metodePembayaran === "transfer_bank" || form.metodePembayaran === "qris") {
@@ -323,13 +355,14 @@ export function CheckoutForm() {
         bank?: string | null;
         qrUrl?: string | null;
         expiryTime?: string | null;
+        expiryAt?: string | null;
         error?: string;
       } | null;
       if (chargeRes.ok && charge) {
         vaNumber = charge.vaNumber ?? null;
         vaBank = charge.bank ?? null;
         qrUrl = charge.qrUrl ?? null;
-        expiryTime = charge.expiryTime ?? null;
+        expiryAt = charge.expiryAt ?? null;
       } else {
         paymentError = charge?.error || "Gagal membuat instruksi pembayaran.";
       }
@@ -340,8 +373,9 @@ export function CheckoutForm() {
         body: JSON.stringify({ orderNumber: result.order_number }),
       });
       if (tokenRes.ok) {
-        const tokenData = (await tokenRes.json()) as { token?: string };
+        const tokenData = (await tokenRes.json()) as { token?: string; expiryAt?: string | null };
         snapToken = tokenData.token ?? null;
+        expiryAt = tokenData.expiryAt ?? null;
       }
     }
 
@@ -352,12 +386,13 @@ export function CheckoutForm() {
       vaNumber,
       vaBank,
       qrUrl,
-      expiryTime,
+      expiryAt,
       paid: false,
+      failed: false,
     });
     clearCart();
     if (snapToken) {
-      await openSnap(snapToken);
+      await openSnap(snapToken, result.order_number);
     } else if (paymentError) {
       showToast(paymentError, "error");
     } else {
