@@ -2,6 +2,7 @@ import "server-only";
 
 import { connection } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdminCustomer, AdminOrder, AdminProduct } from "@/components/admin/AdminWorkspace";
 
 export async function loadAdminProducts(): Promise<AdminProduct[]> {
@@ -65,7 +66,7 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const [customersResult, countsResult, adminsResult] = await Promise.all([
     db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(1000),
     db.from("customer_order_counts").select("customer_id, order_count"),
-    db.from("admin_users").select("email"),
+    db.from("admin_users").select("email, is_primary_admin"),
   ]);
   if (customersResult.error || countsResult.error || adminsResult.error) throw customersResult.error ?? countsResult.error ?? adminsResult.error;
   const users = [];
@@ -77,12 +78,13 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   }
   const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
   const customersByUserId = new Map((customersResult.data ?? []).filter((customer) => customer.auth_user_id).map((customer) => [customer.auth_user_id!, customer]));
-  const adminEmails = new Set((adminsResult.data ?? []).map((admin) => admin.email.toLowerCase()));
+  const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
   return users
-    .filter((user) => user.email && !adminEmails.has(user.email.toLowerCase()))
+    .filter((user) => user.email)
     .map((user) => {
       const customer = customersByUserId.get(user.id);
       const metadata = user.user_metadata as { username?: string; full_name?: string; name?: string } | null;
+      const admin = adminsByEmail.get(user.email!.toLowerCase());
       return {
         id: user.id,
         name: customer?.full_name ?? metadata?.username ?? metadata?.full_name ?? metadata?.name ?? user.email!.split("@")[0],
@@ -90,8 +92,20 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
         phone: customer?.phone ?? user.phone ?? "—",
         createdAt: customer?.created_at ?? user.created_at,
         orderCount: customer ? counts.get(customer.id) ?? 0 : 0,
+        isAdmin: Boolean(admin),
+        isPrimaryAdmin: admin?.is_primary_admin ?? false,
       };
     });
+}
+
+export async function canManageAdminRoles() {
+  const auth = await createSupabaseServerClient();
+  const { data: { user } } = await auth.auth.getUser();
+  if (!user?.email) return false;
+  const { data, error } = await createSupabaseAdminClient().from("admin_users")
+    .select("is_primary_admin").ilike("email", user.email).maybeSingle();
+  if (error) throw error;
+  return data?.is_primary_admin === true;
 }
 
 export async function loadAdminSidebarSummary() {
