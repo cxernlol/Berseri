@@ -155,15 +155,14 @@ export async function deleteCustomerAccount(id: string): Promise<AdminActionResu
   if (!id) return { success: false, message: "Pelanggan tidak ditemukan." };
   try {
     const db = await getAdminDb();
-    const { data: customer, error: lookupError } = await db.from("customers").select("auth_user_id").eq("id", id).maybeSingle();
+    const { data: customer, error: lookupError } = await db.from("customers").select("id").eq("auth_user_id", id).maybeSingle();
     if (lookupError) return { success: false, message: "Data pelanggan gagal dimuat." };
-    if (!customer) return { success: false, message: "Pelanggan tidak ditemukan." };
-    if (customer.auth_user_id) {
-      const { error: authError } = await db.auth.admin.deleteUser(customer.auth_user_id);
-      if (authError) return { success: false, message: "Akun login pelanggan gagal dihapus." };
+    const { error: authError } = await db.auth.admin.deleteUser(id);
+    if (authError) return { success: false, message: "Akun login pelanggan gagal dihapus." };
+    if (customer) {
+      const { error: deleteError } = await db.from("customers").delete().eq("id", customer.id);
+      if (deleteError) return { success: false, message: "Akun login sudah dihapus, tetapi data kontak belum berhasil dihapus." };
     }
-    const { error: deleteError } = await db.from("customers").delete().eq("id", id);
-    if (deleteError) return { success: false, message: "Akun login sudah dihapus, tetapi data kontak belum berhasil dihapus." };
     revalidatePath("/admin/pelanggan");
     revalidatePath("/admin");
     return { success: true, message: "Akun dan data pelanggan berhasil dihapus." };

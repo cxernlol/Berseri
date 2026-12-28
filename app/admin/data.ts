@@ -62,20 +62,36 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
 
 export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const db = createSupabaseAdminClient();
-  const [customersResult, countsResult] = await Promise.all([
-    db.from("customers").select("id, full_name, email, phone, created_at").not("auth_user_id", "is", null).order("created_at", { ascending: false }).limit(500),
+  const [customersResult, countsResult, adminsResult] = await Promise.all([
+    db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(1000),
     db.from("customer_order_counts").select("customer_id, order_count"),
+    db.from("admin_users").select("email"),
   ]);
-  if (customersResult.error || countsResult.error) throw customersResult.error ?? countsResult.error;
+  if (customersResult.error || countsResult.error || adminsResult.error) throw customersResult.error ?? countsResult.error ?? adminsResult.error;
+  const users = [];
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    users.push(...data.users);
+    if (data.users.length < 1000) break;
+  }
   const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
-  return (customersResult.data ?? []).map((customer) => ({
-    id: customer.id,
-    name: customer.full_name,
-    email: customer.email,
-    phone: customer.phone,
-    createdAt: customer.created_at,
-    orderCount: counts.get(customer.id) ?? 0,
-  }));
+  const customersByUserId = new Map((customersResult.data ?? []).filter((customer) => customer.auth_user_id).map((customer) => [customer.auth_user_id!, customer]));
+  const adminEmails = new Set((adminsResult.data ?? []).map((admin) => admin.email.toLowerCase()));
+  return users
+    .filter((user) => user.email && !adminEmails.has(user.email.toLowerCase()))
+    .map((user) => {
+      const customer = customersByUserId.get(user.id);
+      const metadata = user.user_metadata as { username?: string; full_name?: string; name?: string } | null;
+      return {
+        id: user.id,
+        name: customer?.full_name ?? metadata?.username ?? metadata?.full_name ?? metadata?.name ?? user.email!.split("@")[0],
+        email: customer?.email ?? user.email ?? null,
+        phone: customer?.phone ?? user.phone ?? "—",
+        createdAt: customer?.created_at ?? user.created_at,
+        orderCount: customer ? counts.get(customer.id) ?? 0 : 0,
+      };
+    });
 }
 
 export async function loadAdminSidebarSummary() {
