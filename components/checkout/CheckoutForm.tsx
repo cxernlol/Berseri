@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -10,10 +10,50 @@ import {
   Banknote,
   CreditCard,
   ShieldCheck,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
+
+declare global {
+  interface Window {
+    snap?: {
+      pay: (
+        token: string,
+        callbacks?: {
+          onSuccess?: () => void;
+          onPending?: () => void;
+          onError?: () => void;
+          onClose?: () => void;
+        }
+      ) => void;
+    };
+  }
+}
+
+function loadSnapScript(clientKey: string): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("Browser required"));
+  if (window.snap) return Promise.resolve();
+  const existing = document.querySelector<HTMLScriptElement>('script[data-midtrans-snap="1"]');
+  if (existing) {
+    return new Promise((resolve, reject) => {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Gagal memuat Midtrans Snap")), { once: true });
+    });
+  }
+  const isProd = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === "true";
+  const script = document.createElement("script");
+  script.src = isProd ? "https://app.midtrans.com/snap/snap.js" : "https://app.sandbox.midtrans.com/snap/snap.js";
+  script.setAttribute("data-client-key", clientKey);
+  script.setAttribute("data-midtrans-snap", "1");
+  return new Promise((resolve, reject) => {
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Gagal memuat Midtrans Snap"));
+    document.body.appendChild(script);
+  });
+}
 
 export function CheckoutForm() {
   const { items, totalItems, subtotal, potonganDiskon, totalHarga, voucherCode, clearCart, isLoaded } =
@@ -33,8 +73,45 @@ export function CheckoutForm() {
     catatanPesanan: "",
   });
 
+  const [bank, setBank] = useState<"bca" | "bni" | "bri" | "permata">("bca");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [orderComplete, setOrderComplete] = useState<{ orderNumber: string; totalAmount: number } | null>(null);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [orderComplete, setOrderComplete] = useState<{
+    orderNumber: string;
+    totalAmount: number;
+    snapToken: string | null;
+    vaNumber: string | null;
+    vaBank: string | null;
+    qrUrl: string | null;
+    expiryTime: string | null;
+    paid: boolean;
+  } | null>(null);
+
+  const checkPaymentStatus = async (orderNumber: string, silent = false) => {
+    if (!silent) setIsCheckingStatus(true);
+    try {
+      const res = await fetch(`/api/midtrans/status?orderNumber=${encodeURIComponent(orderNumber)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { paid?: boolean };
+      if (data.paid) {
+        setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
+        showToast("Pembayaran berhasil!", "success");
+      } else if (!silent) {
+        showToast("Pembayaran belum diterima. Coba lagi setelah transfer/scan.", "info");
+      }
+    } finally {
+      if (!silent) setIsCheckingStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!orderComplete || orderComplete.paid || (!orderComplete.vaNumber && !orderComplete.qrUrl)) return;
+    const id = setInterval(() => {
+      void checkPaymentStatus(orderComplete.orderNumber, true);
+    }, 5000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderComplete?.orderNumber, orderComplete?.paid, orderComplete?.vaNumber, orderComplete?.qrUrl]);
 
   if (!isLoaded) {
     return (
@@ -74,7 +151,11 @@ export function CheckoutForm() {
 
         <div className="space-y-2">
           <span className="text-xs font-bold text-plum-600 uppercase tracking-widest">
-            Pesanan Tersimpan
+            {orderComplete.paid
+              ? "Pembayaran Berhasil"
+              : orderComplete.vaNumber || orderComplete.qrUrl
+                ? "Menunggu Pembayaran"
+                : "Pesanan Tersimpan"}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-plum-900">
             Terima Kasih, {form.namaLengkap}!
@@ -83,10 +164,63 @@ export function CheckoutForm() {
             Nomor Pesanan: <span className="font-mono font-bold text-plum-900">{orderComplete.orderNumber}</span>
           </p>
           <p className="text-xs text-plum-800/60 max-w-md mx-auto">
-            Pesananmu menunggu konfirmasi stok dan jadwal dari tim Kembang Berseri.
-            Pembayaran belum dikonfirmasi sampai tim memeriksanya.
+            {orderComplete.paid
+              ? "Pembayaranmu telah diterima. Tim Kembang Berseri akan segera memproses pesananmu."
+              : orderComplete.vaNumber || orderComplete.qrUrl
+                ? "Selesaikan pembayaran di bawah ini. Status akan terbarui otomatis setelah pembayaran masuk."
+                : "Pesananmu menunggu konfirmasi dan pembayaran dari tim Kembang Berseri."}
           </p>
         </div>
+
+        {!orderComplete.paid && orderComplete.vaNumber && (
+          <div className="p-5 rounded-2xl bg-pastel-bg border border-plum-200 space-y-2.5 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-plum-700">
+              Virtual Account {orderComplete.vaBank?.toUpperCase()}
+            </p>
+            <p className="text-lg font-extrabold text-plum-900">
+              {formatRupiah(orderComplete.totalAmount)}
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-xl sm:text-2xl font-mono font-extrabold text-plum-900 tracking-wider">
+                {orderComplete.vaNumber}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(orderComplete.vaNumber!);
+                  showToast("Nomor VA disalin.", "success");
+                }}
+                aria-label="Salin Nomor VA"
+                className="p-2 rounded-lg bg-white border border-plum-200 text-plum-700 hover:bg-pastel-pink cursor-pointer"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+            </div>
+            {orderComplete.expiryTime && (
+              <p className="text-[11px] text-plum-800/60">Batas bayar: {orderComplete.expiryTime}</p>
+            )}
+          </div>
+        )}
+
+        {!orderComplete.paid && orderComplete.qrUrl && (
+          <div className="p-5 rounded-2xl bg-pastel-bg border border-plum-200 space-y-3 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-plum-700">
+              Scan QRIS untuk Membayar
+            </p>
+            <p className="text-lg font-extrabold text-plum-900">
+              {formatRupiah(orderComplete.totalAmount)}
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={orderComplete.qrUrl}
+              alt="QRIS Pembayaran"
+              className="w-48 h-48 mx-auto rounded-xl bg-white p-2 border border-plum-100"
+            />
+            {orderComplete.expiryTime && (
+              <p className="text-[11px] text-plum-800/60">Batas bayar: {orderComplete.expiryTime}</p>
+            )}
+          </div>
+        )}
 
         <div className="p-4 rounded-2xl bg-pastel-pink/60 border border-plum-100 text-left text-xs space-y-2">
           <div className="flex justify-between">
@@ -106,6 +240,26 @@ export function CheckoutForm() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          {!orderComplete.paid && (orderComplete.vaNumber || orderComplete.qrUrl) && (
+            <button
+              type="button"
+              disabled={isCheckingStatus}
+              onClick={() => void checkPaymentStatus(orderComplete.orderNumber)}
+              className="w-full sm:w-auto px-6 py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? "animate-spin" : ""}`} />
+              <span>{isCheckingStatus ? "Memeriksa..." : "Cek Status Pembayaran"}</span>
+            </button>
+          )}
+          {!orderComplete.paid && orderComplete.snapToken && (
+            <button
+              type="button"
+              onClick={() => void openSnap(orderComplete.snapToken!)}
+              className="w-full sm:w-auto px-6 py-3 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-xs cursor-pointer"
+            >
+              Bayar Sekarang
+            </button>
+          )}
           <Link
             href="/"
             className="w-full sm:w-auto px-6 py-3 rounded-full bg-pastel-pink hover:bg-pastel-rose text-plum-900 font-semibold text-xs border border-plum-200"
@@ -116,6 +270,21 @@ export function CheckoutForm() {
       </div>
     );
   }
+
+  const openSnap = async (token: string) => {
+    const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim();
+    if (!clientKey) return;
+    await loadSnapScript(clientKey);
+    window.snap?.pay(token, {
+      onSuccess: () => {
+        setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
+        showToast("Pembayaran berhasil!", "success");
+      },
+      onPending: () => showToast("Menunggu penyelesaian pembayaran.", "info"),
+      onError: () => showToast("Pembayaran gagal. Silakan coba lagi.", "error"),
+      onClose: () => showToast("Jendela pembayaran ditutup. Klik Bayar Sekarang untuk melanjutkan.", "info"),
+    });
+  };
 
   const createOrder = async () => {
     const response = await fetch("/api/orders", {
@@ -135,9 +304,68 @@ export function CheckoutForm() {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Pesanan gagal disimpan. Coba lagi.");
-    setOrderComplete({ orderNumber: result.order_number, totalAmount: result.total_amount });
+
+    let snapToken: string | null = null;
+    let vaNumber: string | null = null;
+    let vaBank: string | null = null;
+    let qrUrl: string | null = null;
+    let expiryTime: string | null = null;
+
+    let paymentError: string | null = null;
+    if (form.metodePembayaran === "transfer_bank" || form.metodePembayaran === "qris") {
+      const chargeRes = await fetch("/api/midtrans/charge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber: result.order_number, bank }),
+      });
+      const charge = (await chargeRes.json().catch(() => null)) as {
+        vaNumber?: string | null;
+        bank?: string | null;
+        qrUrl?: string | null;
+        expiryTime?: string | null;
+        error?: string;
+      } | null;
+      if (chargeRes.ok && charge) {
+        vaNumber = charge.vaNumber ?? null;
+        vaBank = charge.bank ?? null;
+        qrUrl = charge.qrUrl ?? null;
+        expiryTime = charge.expiryTime ?? null;
+      } else {
+        paymentError = charge?.error || "Gagal membuat instruksi pembayaran.";
+      }
+    } else if (form.metodePembayaran === "kartu_kredit" && process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY) {
+      const tokenRes = await fetch("/api/midtrans/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber: result.order_number }),
+      });
+      if (tokenRes.ok) {
+        const tokenData = (await tokenRes.json()) as { token?: string };
+        snapToken = tokenData.token ?? null;
+      }
+    }
+
+    setOrderComplete({
+      orderNumber: result.order_number,
+      totalAmount: result.total_amount,
+      snapToken,
+      vaNumber,
+      vaBank,
+      qrUrl,
+      expiryTime,
+      paid: false,
+    });
     clearCart();
-    showToast("Pesanan berhasil disimpan.", "success");
+    if (snapToken) {
+      await openSnap(snapToken);
+    } else if (paymentError) {
+      showToast(paymentError, "error");
+    } else {
+      showToast(
+        vaNumber || qrUrl ? "Instruksi pembayaran siap." : "Pesanan berhasil disimpan.",
+        "success"
+      );
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -380,6 +608,25 @@ export function CheckoutForm() {
                 );
               })}
             </div>
+            {form.metodePembayaran === "transfer_bank" && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] font-bold text-plum-800/80">Pilih Bank VA:</span>
+                {(["bca", "bni", "bri", "permata"] as const).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setBank(b)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold uppercase border cursor-pointer transition-colors ${
+                      bank === b
+                        ? "bg-plum-600 text-white border-plum-600"
+                        : "bg-pastel-bg text-plum-800 border-plum-200 hover:border-plum-400"
+                    }`}
+                  >
+                    {b}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 4. Catatan Pesanan */}

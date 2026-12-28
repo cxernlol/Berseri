@@ -1,0 +1,71 @@
+import { NextResponse } from "next/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getMidtransConfig, MIDTRANS_ENABLED_PAYMENTS } from "@/lib/midtrans";
+
+const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
+
+export async function POST(request: Request) {
+  const { serverKey, snapApiUrl } = getMidtransConfig();
+  if (!serverKey) return fail("Midtrans belum dikonfigurasi.", 503);
+
+  let orderNumber = "";
+  try {
+    const body = (await request.json()) as { orderNumber?: unknown };
+    if (typeof body?.orderNumber === "string") orderNumber = body.orderNumber.trim();
+  } catch {
+    return fail("Permintaan tidak valid.", 400);
+  }
+  if (!orderNumber || orderNumber.length > 64) return fail("Nomor pesanan tidak valid.", 400);
+
+  const { data: order, error } = await createSupabaseAdminClient()
+    .from("orders")
+    .select("order_number, total_amount, payment_status, payment_method, customers(full_name, phone, email)")
+    .eq("order_number", orderNumber)
+    .maybeSingle();
+
+  if (error) return fail("Gagal memuat data pesanan.", 503);
+  if (!order) return fail("Pesanan tidak ditemukan.", 404);
+  if (order.payment_status !== "unpaid") return fail("Pesanan sudah diproses pembayarannya.", 400);
+  if (order.payment_method === "cod") return fail("Metode COD tidak menggunakan pembayaran online.", 400);
+
+  const customer = Array.isArray(order.customers) ? order.customers[0] : order.customers;
+  const enabledPayments = MIDTRANS_ENABLED_PAYMENTS[order.payment_method];
+  const origin = request.headers.get("origin") || (request.headers.get("host") ? `https://${request.headers.get("host")}` : "");
+
+  const midtransRes = await fetch(snapApiUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`,
+    },
+    body: JSON.stringify({
+      transaction_details: {
+        order_id: order.order_number,
+        gross_amount: order.total_amount,
+      },
+      ...(origin ? { callbacks: { finish: `${origin}/checkout/selesai` } } : {}),
+      ...(enabledPayments ? { enabled_payments: enabledPayments } : {}),
+      ...(customer
+        ? {
+            customer_details: {
+              first_name: customer.full_name,
+              phone: customer.phone,
+              ...(customer.email ? { email: customer.email } : {}),
+            },
+          }
+        : {}),
+    }),
+  });
+
+  const payload = (await midtransRes.json().catch(() => null)) as
+    | { token?: string; redirect_url?: string; error_messages?: string[] }
+    | null;
+
+  if (!midtransRes.ok || !payload?.token) {
+    const msg = payload?.error_messages?.[0] || "Gagal membuat transaksi Midtrans.";
+    return fail(msg, 502);
+  }
+
+  return NextResponse.json({ token: payload.token, redirectUrl: payload.redirect_url ?? null });
+}
