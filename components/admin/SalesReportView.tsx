@@ -112,11 +112,11 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
           <p className="mt-1 text-xl font-extrabold text-plum-900 tabular-nums">{filtered.length}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
-          <p className="text-xs text-plum-800/60">Transaksi Lunas</p>
+          <p className="text-xs text-plum-800/60">Transaksi Berhasil</p>
           <p className="mt-1 text-xl font-extrabold text-emerald-700 tabular-nums">{paidOrders.length}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
-          <p className="text-xs text-plum-800/60">Total Omzet (Lunas)</p>
+          <p className="text-xs text-plum-800/60">Total Omzet (Berhasil)</p>
           <p className="mt-1 text-xl font-extrabold text-plum-900 tabular-nums">{formatRupiah(totalRevenue)}</p>
         </div>
         <div className="rounded-2xl border border-plum-100 bg-white p-4">
