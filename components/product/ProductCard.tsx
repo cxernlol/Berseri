@@ -21,6 +21,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const [isLiked, setIsLiked] = useState(false);
   const [btnBounced, setBtnBounced] = useState(false);
   const soldOut = product.stockTracked && (product.stockQuantity ?? 0) < 1;
+  const lowStock = product.stockTracked && (product.stockQuantity ?? 0) > 0 && (product.stockQuantity ?? 0) < 10;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -127,6 +128,7 @@ export function ProductCard({ product }: ProductCardProps) {
             <div className="pt-2 border-t border-plum-50 flex items-center justify-between gap-2 mt-auto">
               <div>
                 {soldOut ? <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-rose-600">Habis</span> : null}
+                {lowStock ? <span className="mb-1 block text-[10px] font-semibold text-amber-700">Stok tersisa {product.stockQuantity}</span> : null}
                 <div className="text-base sm:text-lg font-bold text-plum-800">
                   {formatRupiah(product.harga)}
                 </div>
