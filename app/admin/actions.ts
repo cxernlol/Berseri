@@ -178,6 +178,10 @@ export async function deleteCustomerAccount(id: string): Promise<AdminActionResu
       const { error: deleteError } = await db.from("customers").delete().in("id", customers.map((customer) => customer.id));
       if (deleteError) return { success: false, message: "Akun login sudah dihapus, tetapi data kontak belum berhasil dihapus." };
     }
+    if (targetRole) {
+      const { error: roleDeleteError } = await db.from("admin_users").delete().ilike("email", authResult.user.email).eq("is_primary_admin", false);
+      if (roleDeleteError) return { success: false, message: "Akun dihapus, tetapi role admin belum berhasil dibersihkan." };
+    }
     revalidatePath("/admin/pelanggan");
     revalidatePath("/admin");
     return { success: true, message: "Akun dan data pelanggan berhasil dihapus." };
