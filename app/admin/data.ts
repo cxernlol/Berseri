@@ -37,7 +37,7 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
   if (error) throw error;
 
   return (rows ?? []).map((order) => {
-    const customer = order.customer[0];
+    const customer = Array.isArray(order.customer) ? order.customer[0] : order.customer;
     return {
       id: order.id,
       orderNumber: order.order_number,
