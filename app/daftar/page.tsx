@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/components/language/LanguageProvider";
+import { LanguageSwitcher } from "@/components/language/LanguageSwitcher";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { language } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -52,9 +55,12 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-pastel-bg flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full mx-auto space-y-6">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-plum-800 hover:text-plum-600 transition-colors">
-          <ArrowLeft className="w-4 h-4" /><span>Kembali</span>
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-plum-800 hover:text-plum-600 transition-colors">
+            <ArrowLeft className="w-4 h-4" /><span>Kembali</span>
+          </Link>
+          <LanguageSwitcher />
+        </div>
         <div className="bg-white p-8 sm:p-10 rounded-3xl border border-plum-100 shadow-md space-y-6">
           <div className="text-center space-y-2">
             <Link href="/" className="inline-block">
@@ -88,10 +94,15 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
-            <label className="flex items-start gap-2 pt-1 text-[11px] text-plum-800/80 cursor-pointer">
-              <input type="checkbox" required className="mt-0.5 accent-plum-700" />
-              <span>Saya setuju dengan Syarat &amp; Ketentuan dan Kebijakan Privasi</span>
-            </label>
+            <div className="flex items-start gap-2 pt-1 text-[11px] text-plum-800/80">
+              <input type="checkbox" required aria-label={language === "id" ? "Setujui syarat dan kebijakan privasi" : "Agree to the terms and privacy policy"} aria-describedby="registration-legal-copy" className="mt-0.5 accent-plum-700" />
+              <p id="registration-legal-copy">
+                {language === "id" ? "Saya setuju dengan " : "I agree to the "}
+                <Link href="/syarat-ketentuan" className="font-semibold text-plum-700 underline underline-offset-2">{language === "id" ? "Syarat & Ketentuan" : "Terms and Conditions"}</Link>
+                {language === "id" ? " dan " : " and "}
+                <Link href="/kebijakan-privasi" className="font-semibold text-plum-700 underline underline-offset-2">{language === "id" ? "Kebijakan Privasi" : "Privacy Policy"}</Link>.
+              </p>
+            </div>
             {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
             {message && <p role="status" className="text-xs text-green-700">{message}</p>}
             <button type="submit" disabled={pending} className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-sm transition-all">

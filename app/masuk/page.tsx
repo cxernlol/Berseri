@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { LanguageSwitcher } from "@/components/language/LanguageSwitcher";
 
 export default function LoginPage() {
   return (
@@ -72,9 +73,12 @@ function LoginForm() {
   return (
     <div className="min-h-screen bg-pastel-bg flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full mx-auto space-y-6">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-plum-800 hover:text-plum-600 transition-colors">
-          <ArrowLeft className="w-4 h-4" /><span>Kembali</span>
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-plum-800 hover:text-plum-600 transition-colors">
+            <ArrowLeft className="w-4 h-4" /><span>Kembali</span>
+          </Link>
+          <LanguageSwitcher />
+        </div>
         <div className="bg-white p-8 sm:p-10 rounded-3xl border border-plum-100 shadow-md space-y-6">
           <div className="text-center space-y-2">
             <Link href="/" className="inline-block">
