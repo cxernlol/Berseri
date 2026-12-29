@@ -5,6 +5,7 @@ import { isDeveloperEmail } from "@/lib/auth/developer";
 import { connection } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { jakartaDay } from "@/lib/sales-report-filters";
 import type { AdminCustomer, AdminOrder, AdminProduct } from "@/components/admin/AdminWorkspace";
 
 export async function loadAdminProducts(): Promise<AdminProduct[]> {
@@ -114,11 +115,25 @@ export async function loadAdminSidebarSummary() {
   };
 }
 
+async function loadTrend(db: Awaited<ReturnType<typeof getAdminDb>>, from: Date, until: Date) {
+  const rows: { created_at: string; status: string; payment_status: string; items: { quantity: number; stock_reserved: boolean }[] }[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db.from("orders")
+      .select("created_at, status, payment_status, items:order_items(quantity, stock_reserved)")
+      .gte("created_at", from.toISOString()).lt("created_at", until.toISOString())
+      .order("created_at").order("id").range(offset, offset + 499);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 500) return rows;
+  }
+}
+
 export async function loadAdminOverview() {
   await connection();
   const db = await getAdminDb();
   const now = new Date();
-  const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const tomorrow = new Date(`${jakartaDay(now)}T00:00:00Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const monthStart = new Date(tomorrow);
   monthStart.setUTCDate(monthStart.getUTCDate() - 30);
   const [orders, activeProducts, customers, pendingOrders, admins, logins, trend] = await Promise.all([
@@ -128,9 +143,9 @@ export async function loadAdminOverview() {
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
     db.from("admin_users").select("email", { count: "exact", head: true }),
     db.from("user_logins").select("id", { count: "exact", head: true }),
-    db.from("orders").select("created_at, status, items:order_items(quantity, stock_reserved)").gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString()),
+    loadTrend(db, new Date(monthStart.getTime() - 7 * 3600000), new Date(tomorrow.getTime() - 7 * 3600000)),
   ]);
-  const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, admins.error, logins.error, trend.error].find(Boolean);
+  const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, admins.error, logins.error].find(Boolean);
   if (error) throw error;
 
   const byDay = new Map<string, number>();
@@ -140,11 +155,11 @@ export async function loadAdminOverview() {
   const soldByHour = Array.from({ length: 24 }, () => 0);
   const stockReducedByHour = Array.from({ length: 24 }, () => 0);
   const dailyStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  for (const order of trend.data ?? []) {
+  for (const order of trend) {
     const createdAt = new Date(order.created_at);
-    const day = createdAt.toISOString().slice(0, 10);
+    const day = jakartaDay(createdAt);
     const items = order.items ?? [];
-    const soldQuantity = order.status === "cancelled" || order.status === "failed"
+    const soldQuantity = order.status === "cancelled" || order.payment_status !== "paid"
       ? 0
       : items.reduce((sum, item) => sum + item.quantity, 0);
     const stockReduced = items.reduce((sum, item) => sum + (item.stock_reserved ? item.quantity : 0), 0);
