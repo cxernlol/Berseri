@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { isAdminEmail } from "@/lib/auth/roles";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProductImagePath, isAllowedProductImageUrl, productImageBucket } from "@/lib/products/product-image";
@@ -38,13 +39,22 @@ async function getAdminDb() {
   return createSupabaseAdminClient();
 }
 
-async function isCurrentUserPrimaryAdmin(db: ReturnType<typeof createSupabaseAdminClient>) {
+async function canCurrentUserManageAdminRoles(db: ReturnType<typeof createSupabaseAdminClient>) {
   const auth = await createSupabaseServerClient();
   const { data: { user } } = await auth.auth.getUser();
-  if (!user?.email) return false;
-  const { data, error } = await db.from("admin_users").select("is_primary_admin").ilike("email", user.email).maybeSingle();
+  if (!user?.email || !user.email_confirmed_at) return false;
+  const { data, error } = await db.from("admin_users").select("is_primary_admin").eq("email", user.email.trim().toLowerCase()).maybeSingle();
   if (error) throw error;
-  return data?.is_primary_admin === true;
+  return Boolean(data && (data.is_primary_admin || isDeveloperEmail(user.email)));
+}
+
+async function isCurrentDeveloper(db: ReturnType<typeof createSupabaseAdminClient>) {
+  const auth = await createSupabaseServerClient();
+  const { data: { user } } = await auth.auth.getUser();
+  if (!user?.email_confirmed_at || !isDeveloperEmail(user.email)) return false;
+  const { data, error } = await db.from("admin_users").select("email").eq("email", user.email!.trim().toLowerCase()).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
 }
 
 function invalidateStorefront() {
@@ -109,8 +119,9 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
           reviews: [],
           is_active: true,
         });
-    const { error } = await query;
+    const { data: saved, error } = await query.select("id, image_url").single();
     if (error) return { success: false, message: error.code === "23505" ? "Slug produk sudah digunakan." : "Produk gagal disimpan." };
+    if (saved.image_url !== imageUrl) return { success: false, message: "URL foto produk gagal disinkronkan." };
     invalidateStorefront();
     return { success: true, message: "Produk berhasil disimpan." };
   } catch {
@@ -173,10 +184,11 @@ export async function deleteCustomerAccount(id: string): Promise<AdminActionResu
     const db = await getAdminDb();
     const { data: authResult, error: authLookupError } = await db.auth.admin.getUserById(id);
     if (authLookupError || !authResult.user?.email) return { success: false, message: "Akun pelanggan tidak ditemukan." };
-    const { data: targetRole, error: roleError } = await db.from("admin_users").select("is_primary_admin").ilike("email", authResult.user.email).maybeSingle();
+    if (isDeveloperEmail(authResult.user.email)) return { success: false, message: "Akun developer tidak dapat dihapus." };
+    const { data: targetRole, error: roleError } = await db.from("admin_users").select("is_primary_admin").eq("email", authResult.user.email.trim().toLowerCase()).maybeSingle();
     if (roleError) return { success: false, message: "Role pengguna gagal dimuat." };
     if (targetRole?.is_primary_admin) return { success: false, message: "Admin utama tidak dapat dihapus." };
-    if (targetRole && !(await isCurrentUserPrimaryAdmin(db))) return { success: false, message: "Admin tidak dapat menghapus akun admin lain." };
+    if (targetRole && !(await canCurrentUserManageAdminRoles(db))) return { success: false, message: "Admin tidak dapat menghapus akun admin lain." };
     const { data: customers, error: customerLookupError } = await db.from("customers").select("id").eq("auth_user_id", id);
     if (customerLookupError) return { success: false, message: "Data pelanggan gagal dimuat." };
     const { error: authError } = await db.auth.admin.deleteUser(id);
@@ -186,7 +198,7 @@ export async function deleteCustomerAccount(id: string): Promise<AdminActionResu
       if (deleteError) return { success: false, message: "Akun login sudah dihapus, tetapi data kontak belum berhasil dihapus." };
     }
     if (targetRole) {
-      const { error: roleDeleteError } = await db.from("admin_users").delete().ilike("email", authResult.user.email).eq("is_primary_admin", false);
+      const { error: roleDeleteError } = await db.from("admin_users").delete().eq("email", authResult.user.email.trim().toLowerCase()).eq("is_primary_admin", false);
       if (roleDeleteError) return { success: false, message: "Akun dihapus, tetapi role admin belum berhasil dibersihkan." };
     }
     revalidatePath("/admin/pelanggan");
@@ -201,13 +213,22 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
   if (!id) return { success: false, message: "Pengguna tidak ditemukan." };
   try {
     const db = await getAdminDb();
-    if (!(await isCurrentUserPrimaryAdmin(db))) return { success: false, message: "Hanya admin utama yang dapat mengubah role admin." };
+    if (!(await canCurrentUserManageAdminRoles(db))) return { success: false, message: "Hanya admin utama atau developer yang dapat mengubah role admin." };
     const { data: userResult, error: userError } = await db.auth.admin.getUserById(id);
     if (userError || !userResult.user?.email) return { success: false, message: "Akun pengguna tidak ditemukan." };
     const email = userResult.user.email.trim().toLowerCase();
-    const { data: targetRole, error: roleError } = await db.from("admin_users").select("is_primary_admin").ilike("email", email).maybeSingle();
+    if (isDeveloperEmail(email)) return { success: false, message: "Role developer tidak dapat diubah." };
+    const { data: targetRole, error: roleError } = await db.from("admin_users").select("is_primary_admin").eq("email", email).maybeSingle();
     if (roleError) return { success: false, message: "Role pengguna gagal dimuat." };
-    if (targetRole?.is_primary_admin) return { success: false, message: "Role admin utama tidak dapat diubah." };
+    if (targetRole?.is_primary_admin) {
+      if (!makeAdmin || !(await isCurrentDeveloper(db))) return { success: false, message: "Hanya Developer yang dapat menurunkan admin utama." };
+      const { data, error } = await db.from("admin_users").update({ is_primary_admin: false })
+        .eq("email", email).eq("is_primary_admin", true).select("email").maybeSingle();
+      if (error || !data) return { success: false, message: "Role admin utama gagal diperbarui." };
+      revalidatePath("/admin/pelanggan");
+      revalidatePath("/admin");
+      return { success: true, message: "Admin utama berhasil diturunkan menjadi admin." };
+    }
     if (makeAdmin) {
       const { error } = await db.from("admin_users").upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
       if (error) return { success: false, message: "Role admin gagal diberikan." };
