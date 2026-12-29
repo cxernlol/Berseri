@@ -172,7 +172,7 @@ body {
 }
 
 .city-dropdown-menu {
-  scrollbar-color: #b07d9c #2b1223;
+  scrollbar-color: #b05b8b #faf7f5;
   scrollbar-width: thin;
 }
 
@@ -181,17 +181,17 @@ body {
 }
 
 .city-dropdown-menu::-webkit-scrollbar-track {
-  background: #2b1223;
+  background: #faf7f5;
   border-radius: 9999px;
 }
 
 .city-dropdown-menu::-webkit-scrollbar-thumb {
-  background: #b07d9c;
+  background: #b05b8b;
   border-radius: 9999px;
 }
 
 .city-dropdown-menu::-webkit-scrollbar-thumb:hover {
-  background: #d39bbb;
+  background: #8c3268;
 }
 
 #order-print-root {

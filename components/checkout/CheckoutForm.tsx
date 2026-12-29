@@ -14,6 +14,7 @@ import {
   XCircle,
   ChevronDown,
   ChevronRight,
+  LoaderCircle,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
@@ -458,8 +459,10 @@ export function CheckoutForm() {
   });
   const [cityMenuOpen, setCityMenuOpen] = useState(false);
   const [expandedRegency, setExpandedRegency] = useState<string | null>(null);
+  const [citySearch, setCitySearch] = useState("");
   const cityButtonRef = useRef<HTMLButtonElement>(null);
   const cityMenuRef = useRef<HTMLDivElement>(null);
+  const citySearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!cityMenuOpen) return;
@@ -467,11 +470,13 @@ export function CheckoutForm() {
       const target = event.target as Node;
       if (!cityButtonRef.current?.contains(target) && !cityMenuRef.current?.contains(target)) {
         setCityMenuOpen(false);
+        setCitySearch("");
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setCityMenuOpen(false);
+      setCitySearch("");
       cityButtonRef.current?.focus();
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -482,6 +487,10 @@ export function CheckoutForm() {
     };
   }, [cityMenuOpen]);
 
+  useEffect(() => {
+    if (cityMenuOpen) citySearchRef.current?.focus();
+  }, [cityMenuOpen]);
+
   const cityLabel = (city: string) => {
     if (language === "en" && city.startsWith("Kabupaten ")) return regencyLabel(city);
     if (language === "en") return DELIVERY_CITY_LABELS_EN[city] ?? city;
@@ -490,6 +499,14 @@ export function CheckoutForm() {
   const regencyLabel = (label: string) => language === "en"
     ? `${label.replace(/^Kabupaten /, "")} Regency`
     : label;
+  const citySublabel = (city: string) => {
+    if (language === "en") {
+      if (city.startsWith("Jakarta ")) return "Administrative City";
+      return DELIVERY_CITY_LABELS_EN[city] ? "City" : "City / Area";
+    }
+    if (city.startsWith("Jakarta ")) return "Kota Administrasi";
+    return DELIVERY_CITY_LABELS[city] ? "Kota" : "Kota / Area";
+  };
   const selectedCityLabel = form.kabupaten
     ? `${regencyLabel(form.kabupaten)}, ${form.kota}`
     : cityLabel(form.kota);
@@ -497,10 +514,23 @@ export function CheckoutForm() {
     setForm((previous) => ({ ...previous, kota: city, kabupaten: regency ?? "" }));
     cityButtonRef.current?.focus();
     setCityMenuOpen(false);
+    setCitySearch("");
   };
   const toggleRegency = (label: string) => {
     setExpandedRegency((previous) => previous === label ? null : label);
   };
+  const normalizedSearch = citySearch.trim().toLowerCase();
+  const filteredRegencies = DELIVERY_REGENCIES.filter((regency) => {
+    if (!normalizedSearch) return true;
+    const regencyText = `${regency.label} ${regencyLabel(regency.label)}`.toLowerCase();
+    return regencyText.includes(normalizedSearch)
+      || regency.areas.some((area) => `${area} ${cityLabel(area)}`.toLowerCase().includes(normalizedSearch));
+  });
+  const filteredDirectCities = DELIVERY_CITIES.filter((city) => {
+    if (city.startsWith("Kabupaten ") || MAJOR_REGENCY_LABELS.has(city)) return false;
+    if (!normalizedSearch) return true;
+    return `${city} ${cityLabel(city)}`.toLowerCase().includes(normalizedSearch);
+  });
 
   const [bank, setBank] = useState<"bca" | "bni" | "bri" | "permata">("bca");
   const attemptId = useRef<string | null>(null);
@@ -696,8 +726,13 @@ export function CheckoutForm() {
               setIsSubmitting(true);
               try { await preparePayment(orderComplete.orderNumber, orderComplete.orderId); }
               finally { setIsSubmitting(false); }
-            }} className="rounded-xl bg-plum-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
-              {isSubmitting ? "Memuat..." : "Muat instruksi pembayaran"}
+            }} className="inline-flex min-h-11 min-w-48 items-center justify-center rounded-xl bg-plum-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
+              {isSubmitting ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
+                  <span className="sr-only">Memuat...</span>
+                </>
+              ) : "Muat instruksi pembayaran"}
             </button>
           </div>
         )}
@@ -935,16 +970,19 @@ export function CheckoutForm() {
                       aria-haspopup="listbox"
                       aria-expanded={cityMenuOpen}
                       aria-controls="delivery-city-menu"
-                      onClick={() => setCityMenuOpen((open) => !open)}
+                      onClick={() => {
+                        if (cityMenuOpen) {
+                          setCityMenuOpen(false);
+                          setCitySearch("");
+                        } else {
+                          setCityMenuOpen(true);
+                        }
+                      }}
                       onKeyDown={(event) => {
                         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
                         event.preventDefault();
                         setCityMenuOpen(true);
-                        window.setTimeout(() => {
-                          const options = cityMenuRef.current?.querySelectorAll<HTMLElement>('[role="option"]');
-                          if (!options?.length) return;
-                          options[event.key === "ArrowUp" ? options.length - 1 : 0]?.focus();
-                        });
+                        window.setTimeout(() => citySearchRef.current?.focus());
                       }}
                       className="w-full px-4 py-2.5 pr-10 text-left text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
                     >
@@ -957,11 +995,12 @@ export function CheckoutForm() {
                         id="delivery-city-menu"
                         role="group"
                         aria-label={language === "en" ? "City or regency options" : "Pilihan kota atau kabupaten"}
-                        className="city-dropdown-menu absolute z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-plum-600 bg-[#2b1223] p-1.5 text-xs text-white shadow-xl"
+                        className="city-dropdown-menu absolute z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-plum-200 bg-pastel-bg p-1.5 text-xs text-plum-900 shadow-xl"
                         onBlur={(event) => {
                           const next = event.relatedTarget as Node | null;
                           if (!next || (!event.currentTarget.contains(next) && !cityButtonRef.current?.contains(next))) {
                             setCityMenuOpen(false);
+                            setCitySearch("");
                           }
                         }}
                         onKeyDown={(event) => {
@@ -977,8 +1016,23 @@ export function CheckoutForm() {
                           options[next]?.focus();
                         }}
                       >
-                        {DELIVERY_REGENCIES.map((regency) => {
-                          const expanded = expandedRegency === regency.label;
+                        <div className="sticky top-0 z-10 bg-pastel-bg pb-1.5">
+                          <input
+                            ref={citySearchRef}
+                            type="search"
+                            value={citySearch}
+                            onChange={(event) => setCitySearch(event.target.value)}
+                            placeholder={language === "en" ? "Search city or regency..." : "Cari kota atau kabupaten..."}
+                            aria-label={language === "en" ? "Search city or regency" : "Cari kota atau kabupaten"}
+                            className="w-full rounded-lg border border-plum-200 bg-white px-3 py-2 text-xs text-plum-900 placeholder:text-plum-800/70 focus:border-plum-600 focus:outline-none"
+                          />
+                        </div>
+                        {filteredRegencies.map((regency) => {
+                          const regencyMatches = `${regency.label} ${regencyLabel(regency.label)}`.toLowerCase().includes(normalizedSearch);
+                          const expanded = normalizedSearch ? true : expandedRegency === regency.label;
+                          const areas = normalizedSearch && !regencyMatches
+                            ? regency.areas.filter((area) => `${area} ${cityLabel(area)}`.toLowerCase().includes(normalizedSearch))
+                            : regency.areas;
                           return <div key={regency.label}>
                             <button
                               type="button"
@@ -987,33 +1041,51 @@ export function CheckoutForm() {
                                 : `${regency.label}, ${expanded ? "tutup" : "buka"} daftar kota atau area`}
                               aria-expanded={expanded}
                               onClick={() => toggleRegency(regency.label)}
-                              className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left font-semibold hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink"
+                              className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left font-semibold hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"
                             >
-                              <span>{regencyLabel(regency.label)}</span>
+                              <span className="min-w-0">
+                                <span className="block font-semibold">{regencyLabel(regency.label)}</span>
+                                <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                                  {language === "en" ? "Open cities / areas" : "Buka kota / area"}
+                                </span>
+                              </span>
                               <ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
                             </button>
-                            {expanded ? <div role="listbox" aria-label={`${regencyLabel(regency.label)} areas`} className="border-l border-plum-700/70 ml-3">
-                              {regency.areas.map((area) => <button
+                            {expanded ? <div role="listbox" aria-label={`${regencyLabel(regency.label)} areas`} className="border-l border-plum-200 ml-3">
+                              {areas.map((area) => <button
                                 key={area}
                                 type="button"
                                 role="option"
                                 aria-selected={form.kabupaten === regency.label && form.kota === area}
                                 onClick={() => selectCity(area, regency.label)}
-                                className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kabupaten === regency.label && form.kota === area ? "bg-plum-700 font-semibold" : ""}`}
-                              >{area}</button>)}
+                                className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 ${form.kabupaten === regency.label && form.kota === area ? "bg-pastel-pink font-semibold" : ""}`}
+                              >
+                                <span className="block font-semibold">{area}</span>
+                                <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                                  {regencyLabel(regency.label)}
+                                </span>
+                              </button>)}
                             </div> : null}
                           </div>;
                         })}
                         <div role="listbox" aria-label={language === "en" ? "Direct city options" : "Pilihan kota langsung"}>
-                          {DELIVERY_CITIES.filter((city) => !MAJOR_REGENCY_LABELS.has(city)).map((city) => <button
+                          {filteredDirectCities.map((city) => <button
                             key={city}
                             type="button"
                             role="option"
                             aria-selected={!form.kabupaten && form.kota === city}
                             onClick={() => selectCity(city)}
-                            className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${!form.kabupaten && form.kota === city ? "bg-plum-700 font-semibold" : ""}`}
-                          >{cityLabel(city)}</button>)}
+                            className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 ${!form.kabupaten && form.kota === city ? "bg-pastel-pink font-semibold" : ""}`}
+                          >
+                            <span className="block font-semibold">{cityLabel(city)}</span>
+                            <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                              {citySublabel(city)}
+                            </span>
+                          </button>)}
                         </div>
+                        {!filteredRegencies.length && !filteredDirectCities.length ? <p className="px-3 py-4 text-center text-plum-800/70">
+                          {language === "en" ? "No city or regency found." : "Kota atau kabupaten tidak ditemukan."}
+                        </p> : null}
                       </div>
                     ) : null}
                   </div>
