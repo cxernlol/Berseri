@@ -61,6 +61,7 @@ export function ProductCard({ product }: ProductCardProps) {
               src={product.gambar}
               alt={product.nama}
               fill
+              unoptimized
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               className="object-cover group-hover:scale-108 transition-transform duration-200 ease-out"
             />

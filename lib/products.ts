@@ -28,10 +28,17 @@ export function filterAndSortProducts(
   if (options.query && options.query.trim() !== "") {
     const q = options.query.toLowerCase().trim();
     result = result.filter(
-      (p) =>
-        p.nama.toLowerCase().includes(q) ||
-        p.deskripsi.toLowerCase().includes(q) ||
-        p.kategori.some((k) => k.toLowerCase().includes(q))
+      (p) => [
+        p.nama,
+        p.slug,
+        p.label ?? "",
+        p.deskripsi,
+        p.maknaBunga ?? "",
+        ...p.kategori,
+        ...p.isiPaket,
+        ...p.pilihanKustomisasi,
+        ...p.ulasan.map((review) => review.comment),
+      ].some((value) => value.toLocaleLowerCase().includes(q))
     );
   }
 

@@ -7,13 +7,14 @@ export async function GET(request: NextRequest) {
   const destination = next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
     ? next
     : "/dashboard";
-  if (!code) return NextResponse.redirect(new URL("/masuk?error=auth", request.url));
+  const isPasswordReset = destination === "/reset-password";
+  if (!code) return NextResponse.redirect(new URL(isPasswordReset ? "/reset-password?error=auth" : "/masuk?error=auth", request.url));
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return NextResponse.redirect(new URL("/masuk?error=auth", request.url));
+  if (error) return NextResponse.redirect(new URL(isPasswordReset ? "/reset-password?error=auth" : "/masuk?error=auth", request.url));
 
-  if (destination !== "/reset-password") {
+  if (!isPasswordReset) {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       const provider = user.app_metadata.provider === "google" ? "google" : "email";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,6 +28,13 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [resetCooldown, setResetCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResetCooldown((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resetCooldown]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,12 +67,21 @@ function LoginForm() {
     setError("");
     setMessage("");
     if (!email) return setError("Masukkan email untuk menerima tautan reset kata sandi.");
+    if (resetCooldown > 0) return;
     setPending(true);
     const { error } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      redirectTo: new URL("/auth/callback?next=/reset-password", window.location.origin).toString(),
     });
     setPending(false);
-    if (error) return setError(error.message);
+    if (error) {
+      const message = error.message.toLowerCase();
+      if (message.includes("rate limit") || message.includes("email rate limit")) {
+        setResetCooldown(60);
+        return setError("Terlalu banyak permintaan reset dalam waktu singkat. Tunggu sebentar sebelum mencoba lagi.");
+      }
+      return setError("Tautan reset gagal dikirim. Periksa alamat email atau coba lagi nanti.");
+    }
+    setResetCooldown(60);
     setMessage("Jika email terdaftar, tautan reset kata sandi akan segera dikirim.");
   }
 
@@ -102,7 +118,7 @@ function LoginForm() {
             <div>
               <div className="flex justify-between mb-1">
                 <label htmlFor="password" className="text-xs font-bold text-plum-900">Kata Sandi</label>
-                <button type="button" onClick={resetPassword} disabled={pending} className="text-xs text-plum-600 hover:underline disabled:opacity-50">Lupa kata sandi?</button>
+                <button type="button" onClick={resetPassword} disabled={pending || resetCooldown > 0} className="text-xs text-plum-600 hover:underline disabled:opacity-50">{resetCooldown > 0 ? `Coba lagi dalam ${resetCooldown} dtk` : "Lupa kata sandi?"}</button>
               </div>
               <div className="relative">
                 <input id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Min. 8 karakter" className="w-full pl-4 pr-12 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600" />

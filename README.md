@@ -109,7 +109,7 @@ Buka browser di **[http://localhost:3000](http://localhost:3000)**.
 
 ### Supabase Auth
 
-Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. To enable Google sign-in, configure the Google provider credentials in Supabase and allow `http://localhost:3000/auth/callback` and `https://kembangberseri.vercel.app/auth/callback` as redirect URLs.
+Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, allow `http://localhost:3000/auth/callback`, `https://kembangberseri.vercel.app/auth/callback`, `https://kembangberseri.my.id/auth/callback`, and `https://www.kembangberseri.my.id/auth/callback`. The same callback handles Google sign-in and password recovery; recovery returns to `/reset-password`. Configure Resend as Supabase's custom SMTP provider to deliver auth emails and check its sender domain verification before testing password recovery.
 
 Apply [`supabase/migrations/20261201000000_user_logins.sql`](supabase/migrations/20261201000000_user_logins.sql) in the Supabase SQL Editor to create the RLS-protected login history table. It records the user ID, sign-in provider, and timestamp for successful email and Google sign-ins.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -11,10 +11,25 @@ export default function ResetPasswordPage() {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [hasRecoverySession, setHasRecoverySession] = useState(false);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    void supabase.auth.getSession().then(({ data }) => {
+      const validSession = Boolean(data.session);
+      setHasRecoverySession(validSession);
+      if (!validSession) setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk.");
+      setCheckingSession(false);
+    });
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "auth") setError("Tautan reset tidak dapat diverifikasi. Minta tautan baru dari halaman masuk.");
+  }, []);
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (!hasRecoverySession) return setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk.");
     if (password !== confirmation) return setError("Konfirmasi kata sandi tidak cocok.");
     setPending(true);
     const { error } = await createSupabaseBrowserClient().auth.updateUser({ password });
@@ -39,7 +54,7 @@ export default function ResetPasswordPage() {
             <input type="password" required minLength={8} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="mt-1 w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl" />
           </label>
           {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-          <button type="submit" disabled={pending} className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs">{pending ? "Memproses..." : "Simpan kata sandi"}</button>
+          <button type="submit" disabled={pending || checkingSession || !hasRecoverySession} className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs">{checkingSession ? "Memeriksa tautan..." : pending ? "Memproses..." : "Simpan kata sandi"}</button>
         </form>
         <p className="text-center text-xs"><Link href="/masuk" className="text-plum-600 hover:underline">Kembali ke masuk</Link></p>
       </div>
