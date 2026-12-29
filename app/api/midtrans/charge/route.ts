@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, midtransAuthHeader, MIDTRANS_PAYMENT_EXPIRY_MINUTES, parseMidtransExpiryTime } from "@/lib/midtrans";
+import { isOrderToken } from "@/lib/order-access";
+import { readJson } from "@/lib/read-json";
 
 const ALLOWED_BANKS = new Set(["bca", "bni", "bri", "permata"]);
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -20,22 +22,25 @@ export async function POST(request: Request) {
   if (!serverKey) return fail("Midtrans belum dikonfigurasi.", 503);
 
   let orderNumber = "";
+  let orderId = "";
   let bank = "bca";
   try {
-    const body = (await request.json()) as { orderNumber?: unknown; bank?: unknown };
+    const body = (await readJson(request)) as { orderNumber?: unknown; orderId?: unknown; bank?: unknown } | null;
     if (typeof body?.orderNumber === "string") orderNumber = body.orderNumber.trim();
+    if (isOrderToken(body?.orderId)) orderId = body.orderId;
     if (typeof body?.bank === "string" && ALLOWED_BANKS.has(body.bank.toLowerCase())) {
       bank = body.bank.toLowerCase();
     }
   } catch {
     return fail("Permintaan tidak valid.", 400);
   }
-  if (!orderNumber || orderNumber.length > 64) return fail("Nomor pesanan tidak valid.", 400);
+  if (!orderNumber || orderNumber.length > 64 || !orderId) return fail("Pesanan tidak valid.", 400);
 
   const { data: order, error } = await createSupabaseAdminClient()
     .from("orders")
     .select("order_number, total_amount, payment_status, payment_method, customers(full_name, phone, email)")
     .eq("order_number", orderNumber)
+    .eq("id", orderId)
     .maybeSingle();
 
   if (error) return fail("Gagal memuat data pesanan.", 503);

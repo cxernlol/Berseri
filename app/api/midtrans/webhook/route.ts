@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader, verifyMidtransSignature } from "@/lib/midtrans";
 import { sendOrderInvoice } from "@/lib/invoice-email";
+import { readJson } from "@/lib/read-json";
 
 type MidtransNotification = {
   order_id?: string;
@@ -19,13 +20,17 @@ export async function POST(request: Request) {
 
   let body: MidtransNotification;
   try {
-    body = (await request.json()) as MidtransNotification;
+    const parsed = await readJson(request);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid payload");
+    body = parsed as MidtransNotification;
   } catch {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
   const { order_id, status_code, gross_amount, signature_key, transaction_status } = body;
-  if (!order_id || !status_code || !gross_amount || !signature_key || !transaction_status) {
+  if (typeof order_id !== "string" || !order_id || typeof status_code !== "string" || !status_code ||
+      typeof gross_amount !== "string" || !gross_amount || typeof signature_key !== "string" || !signature_key ||
+      typeof transaction_status !== "string" || !transaction_status) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
