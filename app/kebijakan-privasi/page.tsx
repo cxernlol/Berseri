@@ -1,0 +1,7 @@
+import { LegalPage } from "@/components/common/LegalPage";
+
+export const metadata = { title: "Kebijakan Privasi | Kembang Berseri" };
+
+export default function PrivacyPage() {
+  return <LegalPage kind="privacy" />;
+}

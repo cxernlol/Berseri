@@ -162,6 +162,10 @@ export function Footer() {
         {/* Bottom copyright */}
         <div className="pt-8 border-t border-plum-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-rose-200/60">
           <p>© 2026 Kembang Berseri. Semua hak dilindungi.</p>
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-rose-100/80">
+            <Link href="/syarat-ketentuan" className="hover:text-white">Syarat &amp; Ketentuan</Link>
+            <Link href="/kebijakan-privasi" className="hover:text-white">Kebijakan Privasi</Link>
+          </nav>
           <p className="flex items-center gap-1.5">
             Dibuat dengan <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> untuk setiap momen spesialmu
           </p>

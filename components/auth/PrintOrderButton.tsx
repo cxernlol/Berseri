@@ -13,7 +13,6 @@ export function PrintOrderButton() {
     document.getElementById("order-print-root")?.remove();
     const root = document.createElement("div");
     root.id = "order-print-root";
-    root.hidden = true;
     root.dataset.noTranslate = "";
     const heading = document.createElement("h1");
     heading.textContent = "Kembang Berseri";

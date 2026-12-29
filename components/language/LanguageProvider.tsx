@@ -598,6 +598,8 @@ const translations: Record<string, string> = {
   " minggu lalu": " weeks ago",
 };
 
+translations["Syarat & Ketentuan"] = "Terms & Conditions";
+translations["Kebijakan Privasi"] = "Privacy Policy";
 const translationPairs = Object.entries(translations);
 const translators = {
   en: makeTranslator([...translationPairs]),

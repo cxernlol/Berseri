@@ -6,7 +6,6 @@ import { Footer } from "@/components/common/Footer";
 import { ProductCard } from "@/components/product/ProductCard";
 import { getAllCategories } from "@/lib/products";
 import { getAllProducts } from "@/lib/products-server";
-import { connection } from "next/server";
 
 export default function HomePage() {
   return (
@@ -29,7 +28,6 @@ export default function HomePage() {
 }
 
 async function HomeCatalog() {
-  await connection();
   const products = await getAllProducts();
   const categories = getAllCategories();
 

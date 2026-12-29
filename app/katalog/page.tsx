@@ -1,5 +1,4 @@
 import React, { Suspense } from "react";
-import { connection } from "next/server";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
 import { getAllProducts } from "@/lib/products-server";
@@ -36,7 +35,6 @@ export default function CatalogPage() {
 }
 
 async function CatalogProducts() {
-  await connection();
   const products = await getAllProducts();
   return <CatalogContent initialProducts={products} />;
 }

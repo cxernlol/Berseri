@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { Suspense, useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { Product } from "@/types";
@@ -11,69 +11,54 @@ interface CatalogContentProps {
   initialProducts: Product[];
 }
 
-export function CatalogContent({ initialProducts }: CatalogContentProps) {
-  const searchParams = useSearchParams();
-  const initialKategoriParam = searchParams.get("kategori") || "Semua";
+const ranges: Record<string, [number, number]> = {
+  "100-175": [100000, 175000], "150-225": [150000, 225000], "200-350": [200000, 350000],
+};
 
+function CategoryFromUrl({ onChange }: { onChange: (category: string) => void }) {
+  const params = useSearchParams();
+  const category = params.get("kategori") || "Semua";
+  useEffect(() => { onChange(category); }, [category, onChange]);
+  return null;
+}
+
+export function CatalogContent({ initialProducts }: CatalogContentProps) {
   const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialKategoriParam);
+  const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [sortBy, setSortBy] = useState<"terlaris" | "termurah" | "termahal" | "rating">("terlaris");
   const [pricePreset, setPricePreset] = useState<string>("all");
-  const [minPrice, setMinPrice] = useState<string>("");
-  const [maxPrice, setMaxPrice] = useState<string>("");
   const [showFilters, setShowFilters] = useState(false);
 
   const categories = useMemo(() => ["Semua", ...getAllCategories()], []);
-
-  // Handle Preset Price Selection
-  const handlePricePreset = (val: string) => {
-    setPricePreset(val);
-    if (val === "100-175") {
-      setMinPrice("100000");
-      setMaxPrice("175000");
-    } else if (val === "150-225") {
-      setMinPrice("150000");
-      setMaxPrice("225000");
-    } else if (val === "200-350") {
-      setMinPrice("200000");
-      setMaxPrice("350000");
-    } else {
-      setMinPrice("");
-      setMaxPrice("");
-    }
-  };
 
   const handleResetFilter = () => {
     setQuery("");
     setSelectedCategory("Semua");
     setSortBy("terlaris");
     setPricePreset("all");
-    setMinPrice("");
-    setMaxPrice("");
   };
 
   const isFiltered =
     query.trim() !== "" ||
     selectedCategory !== "Semua" ||
-    minPrice !== "" ||
-    maxPrice !== "" ||
+    pricePreset !== "all" ||
     sortBy !== "terlaris";
 
   const filteredProducts = useMemo(() => {
-    const min = minPrice ? parseInt(minPrice, 10) : undefined;
-    const max = maxPrice ? parseInt(maxPrice, 10) : undefined;
+    const range = ranges[pricePreset];
 
     return filterAndSortProducts(initialProducts, {
       query,
       category: selectedCategory === "Semua" ? undefined : selectedCategory,
-      minPrice: isNaN(min as number) ? undefined : min,
-      maxPrice: isNaN(max as number) ? undefined : max,
+      minPrice: range?.[0],
+      maxPrice: range?.[1],
       sortBy,
     });
-  }, [initialProducts, query, selectedCategory, minPrice, maxPrice, sortBy]);
+  }, [initialProducts, query, selectedCategory, pricePreset, sortBy]);
 
   return (
     <div className="space-y-8">
+      <Suspense fallback={null}><CategoryFromUrl onChange={setSelectedCategory} /></Suspense>
       {/* Search Bar & Header */}
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-plum-100 shadow-sm space-y-6">
         <div className="text-center max-w-xl mx-auto space-y-2">
@@ -197,7 +182,7 @@ export function CatalogContent({ initialProducts }: CatalogContentProps) {
                   <button
                     key={item.val}
                     type="button"
-                    onClick={() => handlePricePreset(item.val)}
+                    onClick={() => setPricePreset(item.val)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                       pricePreset === item.val
                         ? "bg-plum-900 text-white border-plum-900"
@@ -209,43 +194,6 @@ export function CatalogContent({ initialProducts }: CatalogContentProps) {
                 ))}
               </div>
 
-              {/* Custom Min / Max input */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md pt-2">
-                <div>
-                  <label htmlFor="min-price" className="block text-[11px] font-semibold text-plum-800/70 mb-1">
-                    Harga Minimum (Rp)
-                  </label>
-                  <input
-                    id="min-price"
-                    type="number"
-                    min={0}
-                    placeholder="Contoh: 100000"
-                    value={minPrice}
-                    onChange={(e) => {
-                      setMinPrice(e.target.value);
-                      setPricePreset("custom");
-                    }}
-                    className="w-full px-3 py-2 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="max-price" className="block text-[11px] font-semibold text-plum-800/70 mb-1">
-                    Harga Maksimum (Rp)
-                  </label>
-                  <input
-                    id="max-price"
-                    type="number"
-                    min={0}
-                    placeholder="Contoh: 300000"
-                    value={maxPrice}
-                    onChange={(e) => {
-                      setMaxPrice(e.target.value);
-                      setPricePreset("custom");
-                    }}
-                    className="w-full px-3 py-2 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                  />
-                </div>
-              </div>
             </div>
           </div>
         )}
