@@ -56,6 +56,7 @@ export function HeroSlider({
   autoSlideInterval = 5000,
 }: HeroSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [loadedSlides, setLoadedSlides] = useState<Set<number>>(() => new Set());
 
   const prevSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1));
@@ -68,6 +69,8 @@ export function HeroSlider({
   // Auto-slide setiap 5 detik
   useEffect(() => {
     if (slides.length <= 1) return;
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motionPreference.matches) return;
     const timer = setInterval(() => {
       nextSlide();
     }, autoSlideInterval);
@@ -76,25 +79,27 @@ export function HeroSlider({
   }, [nextSlide, autoSlideInterval, slides.length]);
 
   return (
-    <section className="relative w-full min-h-screen flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
+    <section className="relative w-full min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
       {/* Background Slides */}
       {slides.map((slide, index) => {
         const isActive = index === currentIndex;
         return (
           <div
             key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
+            className={`absolute inset-0 transition-opacity duration-200 ease-in-out motion-reduce:transition-none ${
               isActive ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
             }`}
           >
-            <Image
+            {(isActive || loadedSlides.has(index) || (loadedSlides.has(0) && index === (currentIndex + 1) % slides.length)) && <Image
               src={slide.image}
               alt={slide.alt}
               fill
-              priority={index === 0}
+              preload={index === 0}
+              loading={index === 0 ? undefined : "eager"}
+              onLoad={() => setLoadedSlides((previous) => previous.has(index) ? previous : new Set(previous).add(index))}
               sizes="100vw"
               className="object-cover object-center transform scale-100 transition-transform duration-200 ease-out"
-            />
+            />}
             {/* Overlay tipis agar teks selalu kontras & terbaca */}
             <div className="absolute inset-0 bg-black/30" />
           </div>
@@ -123,7 +128,7 @@ export function HeroSlider({
               {/* Tombol CTA plum sudut membulat */}
               <Link
                 href={slide.buttonLink}
-                className="inline-block bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-[0.2em] uppercase px-8 py-3.5 rounded-full transition-all duration-200 hover:scale-105 shadow-lg border border-plum-700/50"
+                className="inline-block bg-plum-900 hover:bg-plum-800 text-white font-medium text-xs sm:text-sm tracking-[0.2em] uppercase px-8 py-3.5 rounded-full transition-all duration-200 ui-press motion-reduce:transition-none shadow-lg border border-plum-700/50"
               >
                 {slide.buttonText}
               </Link>
@@ -153,18 +158,17 @@ export function HeroSlider({
       </button>
 
       {/* Indikator Titik (Dots) Slide */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5">
+      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center">
         {slides.map((_, index) => (
           <button
             key={index}
             onClick={() => setCurrentIndex(index)}
             aria-label={`Ke slide ${index + 1}`}
-            className={`h-1.5 transition-all duration-200 rounded-full ${
-              index === currentIndex
-                ? "w-8 bg-white"
-                : "w-2 bg-white/40 hover:bg-white/70"
-            }`}
-          />
+            aria-current={index === currentIndex ? "true" : undefined}
+            className="ui-tap grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <span aria-hidden="true" className={`h-1.5 rounded-full ${index === currentIndex ? "w-8 bg-white" : "w-2 bg-white/40"}`} />
+          </button>
         ))}
       </div>
 

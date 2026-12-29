@@ -1,5 +1,6 @@
 "use client";
 
+import { makeTranslator } from "@/lib/translation";
 import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 
 type Language = "id" | "en";
@@ -597,60 +598,50 @@ const translations: Record<string, string> = {
   " minggu lalu": " weeks ago",
 };
 
-const translationPairs = Object.entries(translations).sort(([left], [right]) => right.length - left.length);
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const translationPattern = new RegExp(translationPairs.map(([source]) => escapeRegExp(source)).join("|"), "g");
+const translationPairs = Object.entries(translations);
+const translators = {
+  en: makeTranslator([...translationPairs]),
+  id: makeTranslator(translationPairs.map(([id, en]) => [en, id])),
+};
+const ignored = "script, style, noscript, textarea, [contenteditable='true'], [data-no-translate]";
+const attributes = ["aria-label", "placeholder", "title"] as const;
+const attributeSelector = "[aria-label], [placeholder], [title]";
 
 const LanguageContext = createContext<{
   language: Language;
   setLanguage: (language: Language) => void;
 }>({ language: "id", setLanguage: () => {} });
 
-function translateDocument(language: Language) {
-  // shortcut: only copy present in this dictionary is translated; add locale fields when database product copy needs editorial translation.
-  const localizedPairs: [string, string][] = translationPairs
-    .map(([indonesian, english]): [string, string] =>
-      language === "en" ? [indonesian, english] : [english, indonesian]
-    )
-    .sort(([left], [right]) => right.length - left.length);
-  const localizedValues = new Map(localizedPairs);
-  const pattern = language === "en"
-    ? translationPattern
-    : new RegExp(localizedPairs.map(([source]) => escapeRegExp(source)).join("|"), "g");
-  const translate = (value: string) => {
-    return value.replace(pattern, (match) => String(localizedValues.get(match) ?? match));
-  };
-
-  const root = document.body;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let node: Node | null;
-
-  while ((node = walker.nextNode())) {
-    const parent = node.parentElement;
-    if (!parent || parent.closest("script, style, noscript, textarea, [contenteditable='true'], [data-no-translate]")) continue;
-
-    const value = node.nodeValue ?? "";
-    const trimmed = value.trim();
-    if (!trimmed) continue;
-
-    const translated = translate(trimmed);
-    if (translated && translated !== trimmed) {
-      node.nodeValue = value.replace(trimmed, translated);
-    }
+function translateNode(root: Node, language: Language, attributesOnly = false) {
+  const translate = translators[language];
+  function translateText(node: Node) {
+    if (!node.parentElement || node.parentElement.closest(ignored)) return;
+    const value = node.nodeValue;
+    if (!value?.trim()) return;
+    const translated = translate(value);
+    if (translated !== value) node.nodeValue = translated;
   }
-
-  const attributes = ["aria-label", "placeholder", "title"];
-  for (const element of root.querySelectorAll<HTMLElement>("[aria-label], [placeholder], [title]")) {
-    if (element.closest("[data-no-translate]")) continue;
+  function translateAttributes(element: Element) {
+    if (element.closest(ignored)) return;
     for (const attribute of attributes) {
       const value = element.getAttribute(attribute);
       if (!value) continue;
       const translated = translate(value);
-      if (translated && translated !== value) element.setAttribute(attribute, translated);
+      if (translated !== value) element.setAttribute(attribute, translated);
     }
   }
 
-  document.documentElement.lang = language;
+  if (root.nodeType === Node.TEXT_NODE) {
+    translateText(root);
+  } else if (root instanceof Element) {
+    if (root.closest(ignored)) return;
+    translateAttributes(root);
+    if (attributesOnly) return;
+    root.querySelectorAll(attributeSelector).forEach(translateAttributes);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) translateText(node);
+  }
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -665,16 +656,26 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     window.localStorage.setItem("berseri-language", language);
-    translateDocument(language);
+    document.documentElement.lang = language;
+    translateNode(document.body, language);
 
-    const observer = new MutationObserver(() => translateDocument(language));
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["aria-label", "placeholder", "title"],
+    const options = {
+      subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: [...attributes],
+    };
+    const observer = new MutationObserver((records) => {
+      // Ignore our own text and attribute updates.
+      observer.disconnect();
+      for (const record of records) {
+        if (record.type === "childList") {
+          record.addedNodes.forEach((node) => translateNode(node, language));
+        } else {
+          translateNode(record.target, language, record.type === "attributes");
+        }
+      }
+      observer.observe(document.body, options);
     });
+    observer.observe(document.body, options);
     return () => observer.disconnect();
   }, [language]);
 

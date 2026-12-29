@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
+import Image from "next/image";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -24,7 +25,7 @@ export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { use
     void refreshUrl();
     const timer = window.setInterval(refreshUrl, 50 * 60 * 1000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [path, fallbackUrl]);
+  }, [path]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -76,7 +77,7 @@ export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { use
   return (
     <div className="flex flex-col items-center">
       <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-plum-200 bg-pastel-bg text-3xl font-bold uppercase text-plum-700">
-        {imageUrl ? <img src={imageUrl} alt={`Foto profil ${username}`} className="h-full w-full object-cover" /> : username.slice(0, 1)}
+        {imageUrl ? <Image src={imageUrl} alt={`Foto profil ${username}`} width={96} height={96} unoptimized className="h-full w-full object-cover" /> : username.slice(0, 1)}
       </div>
       <div className="mt-3 flex items-center gap-3 text-xs font-semibold">
         <label className="inline-flex cursor-pointer items-center gap-1 text-plum-700 hover:text-plum-900">

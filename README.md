@@ -67,7 +67,7 @@ Berseri/
 │   ├── checkout/              # Form checkout & ringkasan pesanan
 │   ├── common/                # Navbar, Footer, HeroSlider
 │   ├── product/               # ProductCard & ProductDetailClient
-│   ├── reactbits/             # PetalCanvas, TiltCard, SpotlightCard, FadeIn
+│   ├── reactbits/             # PetalCanvas
 │   └── ui/                    # Toast notifications & UI primitives
 ├── context/
 │   └── CartContext.tsx        # Global state management keranjang belanja

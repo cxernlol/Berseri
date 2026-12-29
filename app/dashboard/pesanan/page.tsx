@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { getDashboardUser } from "@/lib/auth/dashboard-user";
 import { formatRupiah } from "@/lib/utils";
 
@@ -97,7 +97,7 @@ export default async function PurchaseHistoryPage() {
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-pastel-pink text-plum-600"><Package aria-hidden="true" className="h-5 w-5" /></div>
         <h2 className="font-bold text-plum-900">Belum ada pesanan</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-plum-800/70">Pesanan yang kamu buat akan muncul di sini beserta rincian pembelian dan pengirimannya.</p>
-        <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">Jelajahi katalog <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+        <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">Jelajahi katalog</Link>
       </div>
     )}
   </section>;

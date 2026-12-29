@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { canOptimizeProductImage } from "@/lib/products/product-image";
 import {
   CheckCircle2,
   Building2,
@@ -439,9 +440,6 @@ export function CheckoutForm() {
           {/* 1. Informasi Pemesan */}
           <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
-                1
-              </span>
               <span>Informasi Pemesan</span>
             </h2>
 
@@ -492,9 +490,6 @@ export function CheckoutForm() {
           {/* 2. Alamat Pengiriman */}
           <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
-                2
-              </span>
               <span>Alamat Pengiriman</span>
             </h2>
 
@@ -576,13 +571,10 @@ export function CheckoutForm() {
           {/* 3. Metode Pembayaran (Figma Page 13 & 14) */}
           <div className="bg-white p-4 sm:p-5 rounded-3xl border border-plum-100 shadow-2xs space-y-3">
             <h2 className="text-base font-bold text-plum-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-plum-100 text-plum-800 text-xs flex items-center justify-center font-bold">
-                3
-              </span>
               <span>Metode Pembayaran</span>
             </h2>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div role="radiogroup" aria-label="Metode pembayaran" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 {
                   id: "transfer_bank",
@@ -608,7 +600,7 @@ export function CheckoutForm() {
                 return (
                   <label
                     key={m.id}
-                    className={`flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                    className={`flex min-h-11 items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-pastel-pink border-plum-600 shadow-2xs"
                         : "bg-pastel-bg border-plum-100 hover:border-plum-300"
@@ -638,21 +630,20 @@ export function CheckoutForm() {
             {form.metodePembayaran === "transfer_bank" && (
               <fieldset className="pt-1">
                 <legend className="mb-2 text-xs font-bold text-plum-900">Pilih bank virtual account</legend>
-                <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-3 pt-1" aria-label="Pilihan bank virtual account">
+                <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                   {([
                     { id: "bca", name: "BCA", detail: "Bank Central Asia" },
                     { id: "bni", name: "BNI", detail: "Bank Negara Indonesia" },
                     { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia" },
                     { id: "permata", name: "Permata", detail: "PermataBank" },
                   ] as const).map((option) => (
-                    <label key={option.id} className={`flex min-w-44 flex-1 snap-start cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
+                    <label key={option.id} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
                       <input type="radio" name="virtualAccountBank" value={option.id} checked={bank === option.id} onChange={() => setBank(option.id)} className="accent-plum-700" />
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-pastel-bg text-[10px] font-extrabold tracking-tight text-plum-800">{option.name === "Permata" ? "P" : option.name}</span>
                       <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block text-[9px] leading-tight text-plum-800/70">{option.detail}</span></span>
                     </label>
                   ))}
                 </div>
-                <p className="text-[10px] text-plum-800/70">Geser untuk melihat bank lainnya.</p>
               </fieldset>
             )}
           </div>
@@ -685,7 +676,7 @@ export function CheckoutForm() {
                       src={it.product.gambar}
                       alt={it.product.nama}
                       fill
-                      unoptimized
+                      unoptimized={!canOptimizeProductImage(it.product.gambar)}
                       sizes="40px"
                       className="object-cover"
                     />
@@ -727,7 +718,7 @@ export function CheckoutForm() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-md transition-all active:scale-98"
+              className="w-full py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-md transition-all ui-press"
             >
               {isSubmitting ? "Memproses..." : "Buat Pesanan"}
             </button>

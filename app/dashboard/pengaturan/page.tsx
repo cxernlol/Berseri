@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, ShoppingCart } from "lucide-react";
+import { BadgeCheck, ShoppingCart } from "lucide-react";
 import { AccountSettings } from "@/components/auth/AccountSettings";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { ProfileAvatarEditor } from "@/components/auth/ProfileAvatarEditor";
@@ -25,7 +25,6 @@ export default async function AccountSettingsPage() {
       <Link href="/katalog" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-plum-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-plum-700">
         <ShoppingCart aria-hidden="true" className="h-4 w-4" />
         Belanja bunga
-        <ArrowRight aria-hidden="true" className="h-4 w-4" />
       </Link>
     </header>
 
