@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { AdminOrder } from "@/components/admin/AdminWorkspace";
+import { useLanguage } from "@/components/language/LanguageProvider";
 import { formatRupiah } from "@/lib/utils";
 
 const orderStatusDisplay: Record<string, { label: string; className: string }> = {
@@ -24,6 +25,8 @@ function csvCell(value: string | number) {
 }
 
 export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
+  const { language } = useLanguage();
+  const dateLocale = language === "en" ? "en-US" : "id-ID";
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid" | "failed">("all");
@@ -46,10 +49,12 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
   const avgOrder = paidOrders.length ? Math.round(totalRevenue / paidOrders.length) : 0;
 
   const exportExcel = () => {
-    const header = ["No Pesanan", "Tanggal", "Nama Pemesan", "Metode Bayar", "Status Bayar", "Status Pesanan", "Total (IDR)"];
+    const header = language === "en"
+      ? ["Order No.", "Date", "Customer Name", "Payment Method", "Payment Status", "Order Status", "Total (IDR)"]
+      : ["No Pesanan", "Tanggal", "Nama Pemesan", "Metode Bayar", "Status Bayar", "Status Pesanan", "Total (IDR)"];
     const rows = filtered.map((o) => [
       o.orderNumber,
-      o.createdAt.slice(0, 10),
+      new Date(`${o.createdAt.slice(0, 10)}T00:00:00`).toLocaleDateString(dateLocale),
       o.customerName,
       o.paymentMethod,
       reportPaymentStatus(o),
@@ -159,7 +164,7 @@ export function SalesReportView({ orders }: { orders: AdminOrder[] }) {
               {filtered.map((o) => (
                 <tr key={o.id}>
                   <td className="px-3 py-2.5 font-mono font-bold text-plum-900">{o.orderNumber}</td>
-                  <td className="px-3 py-2.5 text-plum-800/80">{o.createdAt.slice(0, 10)}</td>
+                  <td className="px-3 py-2.5 text-plum-800/80">{new Date(`${o.createdAt.slice(0, 10)}T00:00:00`).toLocaleDateString(dateLocale)}</td>
                   <td className="px-3 py-2.5 font-semibold text-plum-900">{o.customerName}</td>
                   <td className="px-3 py-2.5 uppercase text-plum-800/80">{o.paymentMethod.replace("_", " ")}</td>
                   <td className="px-3 py-2.5">
