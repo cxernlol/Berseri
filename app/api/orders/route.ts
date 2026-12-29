@@ -76,7 +76,11 @@ export async function POST(request: Request) {
     p_phone: phone,
     p_email: user?.email ?? email,
     p_delivery_address: address || null,
-    p_delivery_city: typeof form.kota === "string" ? form.kota.trim().slice(0, 120) || null : null,
+    p_delivery_city: typeof form.kota === "string"
+      ? (typeof form.kabupaten === "string" && form.kabupaten.trim()
+        ? `${form.kabupaten.trim()}, ${form.kota.trim()}`
+        : form.kota.trim()).slice(0, 120) || null
+      : null,
     p_delivery_postal_code: typeof form.kodePos === "string" ? form.kodePos.trim().slice(0, 20) || null : null,
     p_delivery_date: typeof form.tanggalPengiriman === "string" && form.tanggalPengiriman ? form.tanggalPengiriman : null,
     p_delivery_time: typeof form.waktuPengiriman === "string" ? form.waktuPengiriman.trim().slice(0, 80) || null : null,
