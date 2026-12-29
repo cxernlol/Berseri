@@ -8,7 +8,6 @@ import {
   Building2,
   QrCode,
   Banknote,
-  CreditCard,
   ShieldCheck,
   Copy,
   RefreshCw,
@@ -94,7 +93,7 @@ export function CheckoutForm() {
     email: "",
     alamatLengkap: "",
     kota: "Bandung",
-    kodePos: "40123",
+    kodePos: "",
     metodePembayaran: "transfer_bank",
     catatanPesanan: "",
   });
@@ -514,18 +513,40 @@ export function CheckoutForm() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-bold text-plum-900 mb-1">
-                    Kota / Kabupaten *
+                    Kota / Area *
                   </label>
                   <input
                     type="text"
                     required
+                    list="delivery-city-options"
+                    autoComplete="address-level2"
+                    placeholder="Pilih atau ketik kota/kabupaten"
                     value={form.kota}
                     onChange={(e) => setForm({ ...form, kota: e.target.value })}
                     className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
                   />
+                  <datalist id="delivery-city-options">
+                    {[
+                      "Bandung",
+                      "Jakarta Pusat",
+                      "Jakarta Timur",
+                      "Jakarta Selatan",
+                      "Jakarta Barat",
+                      "Jakarta Utara",
+                      "Cibubur",
+                      "Depok",
+                      "Bogor",
+                      "Bekasi",
+                      "Tangerang",
+                      "Tangerang Selatan",
+                      "Surabaya",
+                      "Yogyakarta",
+                      "Semarang",
+                    ].map((city) => <option key={city} value={city} />)}
+                  </datalist>
                 </div>
 
                 <div>
@@ -534,6 +555,10 @@ export function CheckoutForm() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={10}
+                    placeholder="Masukkan kode pos"
                     value={form.kodePos}
                     onChange={(e) => setForm({ ...form, kodePos: e.target.value })}
                     className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
@@ -557,13 +582,13 @@ export function CheckoutForm() {
               <span>Metode Pembayaran</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 {
                   id: "transfer_bank",
                   icon: Building2,
                   title: "Transfer Bank",
-                  subtitle: "BCA, Mandiri, BNI, BRI",
+                  subtitle: "BCA, BNI, BRI, Permata",
                 },
                 {
                   id: "qris",
@@ -576,12 +601,6 @@ export function CheckoutForm() {
                   icon: Banknote,
                   title: "COD (Bayar di Tempat)",
                   subtitle: "Khusus area Bandung",
-                },
-                {
-                  id: "kartu_kredit",
-                  icon: CreditCard,
-                  title: "Kartu Kredit / Debit",
-                  subtitle: "Visa, Mastercard",
                 },
               ].map((m) => {
                 const IconComp = m.icon;
@@ -619,17 +638,17 @@ export function CheckoutForm() {
             {form.metodePembayaran === "transfer_bank" && (
               <fieldset className="pt-1">
                 <legend className="mb-2 text-xs font-bold text-plum-900">Pilih bank virtual account</legend>
-                <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2" aria-label="Pilihan bank virtual account">
+                <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-3 pt-1" aria-label="Pilihan bank virtual account">
                   {([
                     { id: "bca", name: "BCA", detail: "Bank Central Asia" },
                     { id: "bni", name: "BNI", detail: "Bank Negara Indonesia" },
                     { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia" },
                     { id: "permata", name: "Permata", detail: "PermataBank" },
                   ] as const).map((option) => (
-                    <label key={option.id} className={`flex min-w-40 snap-start cursor-pointer items-center gap-3 rounded-2xl border px-3 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
+                    <label key={option.id} className={`flex min-w-44 flex-1 snap-start cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
                       <input type="radio" name="virtualAccountBank" value={option.id} checked={bank === option.id} onChange={() => setBank(option.id)} className="accent-plum-700" />
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-pastel-bg text-[11px] font-extrabold tracking-tight text-plum-800">{option.name === "Permata" ? "P" : option.name}</span>
-                      <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block truncate text-[10px] text-plum-800/70">{option.detail}</span></span>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-pastel-bg text-[10px] font-extrabold tracking-tight text-plum-800">{option.name === "Permata" ? "P" : option.name}</span>
+                      <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block text-[9px] leading-tight text-plum-800/70">{option.detail}</span></span>
                     </label>
                   ))}
                 </div>
