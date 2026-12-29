@@ -14,6 +14,7 @@ import {
   XCircle,
   ChevronDown,
   ChevronRight,
+  LoaderCircle,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
@@ -696,8 +697,13 @@ export function CheckoutForm() {
               setIsSubmitting(true);
               try { await preparePayment(orderComplete.orderNumber, orderComplete.orderId); }
               finally { setIsSubmitting(false); }
-            }} className="rounded-xl bg-plum-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
-              {isSubmitting ? "Memuat..." : "Muat instruksi pembayaran"}
+            }} className="inline-flex min-h-11 min-w-48 items-center justify-center rounded-xl bg-plum-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
+              {isSubmitting ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
+                  <span className="sr-only">Memuat...</span>
+                </>
+              ) : "Muat instruksi pembayaran"}
             </button>
           </div>
         )}
