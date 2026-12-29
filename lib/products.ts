@@ -35,9 +35,9 @@ export function filterAndSortProducts(
         p.deskripsi,
         p.maknaBunga ?? "",
         ...p.kategori,
-        ...p.isiPaket,
-        ...p.pilihanKustomisasi,
-        ...p.ulasan.map((review) => review.comment),
+        ...(p.isiPaket ?? []),
+        ...(p.pilihanKustomisasi ?? []),
+        ...(p.ulasan ?? []).map((review) => review.comment),
       ].some((value) => value.toLocaleLowerCase().includes(q))
     );
   }
