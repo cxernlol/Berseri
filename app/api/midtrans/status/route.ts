@@ -3,13 +3,15 @@ import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader } from "@/lib/midtrans";
 import { sendOrderInvoice } from "@/lib/invoice-email";
+import { isOrderToken } from "@/lib/order-access";
 
 export async function GET(request: Request) {
   const { serverKey, coreApiUrl } = getMidtransConfig();
   if (!serverKey) return NextResponse.json({ error: "Midtrans belum dikonfigurasi." }, { status: 503 });
 
   const orderNumber = new URL(request.url).searchParams.get("orderNumber")?.trim() ?? "";
-  if (!orderNumber || orderNumber.length > 64) {
+  const orderId = request.headers.get("x-order-token");
+  if (!orderNumber || orderNumber.length > 64 || !isOrderToken(orderId)) {
     return NextResponse.json({ error: "Nomor pesanan tidak valid." }, { status: 400 });
   }
 
@@ -18,6 +20,7 @@ export async function GET(request: Request) {
     .from("orders")
     .select("id, status, payment_status")
     .eq("order_number", orderNumber)
+    .eq("id", orderId)
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: "Gagal memuat pesanan." }, { status: 503 });

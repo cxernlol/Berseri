@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { isAdminEmail } from "@/lib/auth/roles";
+import { getAdminDb } from "@/lib/auth/admin";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -29,15 +29,6 @@ export type ProductInput = {
 };
 
 const categories: ProductCategory[] = ["Anniversary", "Ulang Tahun", "Wisuda", "Pernikahan", "Bela Sungkawa", "Ucapan"];
-
-async function getAdminDb() {
-  const session = await createSupabaseServerClient();
-  const { data: { user } } = await session.auth.getUser();
-  if (!user?.email_confirmed_at || !user.email || !(await isAdminEmail(user.email))) {
-    throw new Error("Sesi admin tidak valid.");
-  }
-  return createSupabaseAdminClient();
-}
 
 async function canCurrentUserManageAdminRoles(db: ReturnType<typeof createSupabaseAdminClient>) {
   const auth = await createSupabaseServerClient();

@@ -104,6 +104,7 @@ export function CheckoutForm() {
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [orderComplete, setOrderComplete] = useState<{
     orderNumber: string;
+    orderId: string;
     totalAmount: number;
     snapToken: string | null;
     vaNumber: string | null;
@@ -114,10 +115,10 @@ export function CheckoutForm() {
     failed: boolean;
   } | null>(null);
 
-  const checkPaymentStatus = async (orderNumber: string, silent = false) => {
+  const checkPaymentStatus = async (orderNumber: string, orderId: string, silent = false) => {
     if (!silent) setIsCheckingStatus(true);
     try {
-      const res = await fetch(`/api/midtrans/status?orderNumber=${encodeURIComponent(orderNumber)}`);
+      const res = await fetch(`/api/midtrans/status?orderNumber=${encodeURIComponent(orderNumber)}`, { headers: { "x-order-token": orderId }, cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { paid?: boolean; failed?: boolean };
       if (data.paid) {
@@ -137,7 +138,7 @@ export function CheckoutForm() {
   useEffect(() => {
     if (!orderComplete || orderComplete.paid || orderComplete.failed || (!orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken)) return;
     const id = setInterval(() => {
-      void checkPaymentStatus(orderComplete.orderNumber, true);
+      void checkPaymentStatus(orderComplete.orderNumber, orderComplete.orderId, true);
     }, 5000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,7 +273,7 @@ export function CheckoutForm() {
             <button
               type="button"
               disabled={isCheckingStatus}
-              onClick={() => void checkPaymentStatus(orderComplete.orderNumber)}
+              onClick={() => void checkPaymentStatus(orderComplete.orderNumber, orderComplete.orderId)}
               className="w-full sm:w-auto px-6 py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? "animate-spin" : ""}`} />
@@ -282,7 +283,7 @@ export function CheckoutForm() {
           {!orderComplete.paid && !orderComplete.failed && orderComplete.snapToken && (
             <button
               type="button"
-              onClick={() => void openSnap(orderComplete.snapToken!, orderComplete.orderNumber)}
+              onClick={() => void openSnap(orderComplete.snapToken!, orderComplete.orderNumber, orderComplete.orderId)}
               className="w-full sm:w-auto px-6 py-3 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-xs cursor-pointer"
             >
               Bayar Sekarang
@@ -299,14 +300,14 @@ export function CheckoutForm() {
     );
   }
 
-  const openSnap = async (token: string, orderNumber: string) => {
+  const openSnap = async (token: string, orderNumber: string, orderId: string) => {
     const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim();
     if (!clientKey) return;
     await loadSnapScript(clientKey);
     window.snap?.pay(token, {
       onSuccess: () => {
         setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
-        void checkPaymentStatus(orderNumber, true);
+        void checkPaymentStatus(orderNumber, orderId, true);
         showToast("Pembayaran berhasil!", "success");
       },
       onPending: () => showToast("Menunggu penyelesaian pembayaran.", "info"),
@@ -345,7 +346,7 @@ export function CheckoutForm() {
       const chargeRes = await fetch("/api/midtrans/charge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderNumber: result.order_number, bank }),
+        body: JSON.stringify({ orderNumber: result.order_number, orderId: result.id, bank }),
       });
       const charge = (await chargeRes.json().catch(() => null)) as {
         vaNumber?: string | null;
@@ -367,7 +368,7 @@ export function CheckoutForm() {
       const tokenRes = await fetch("/api/midtrans/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderNumber: result.order_number }),
+        body: JSON.stringify({ orderNumber: result.order_number, orderId: result.id }),
       });
       if (tokenRes.ok) {
         const tokenData = (await tokenRes.json()) as { token?: string; expiryAt?: string | null };
@@ -378,6 +379,7 @@ export function CheckoutForm() {
 
     setOrderComplete({
       orderNumber: result.order_number,
+      orderId: result.id,
       totalAmount: result.total_amount,
       snapToken,
       vaNumber,
@@ -389,7 +391,7 @@ export function CheckoutForm() {
     });
     clearCart();
     if (snapToken) {
-      await openSnap(snapToken, result.order_number);
+      await openSnap(snapToken, result.order_number, result.id);
     } else if (paymentError) {
       showToast(paymentError, "error");
     } else {

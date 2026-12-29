@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { readJson } from "@/lib/read-json";
 
 type OrderRequest = {
   channel?: "checkout" | "whatsapp";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
 
   let body: OrderRequest;
   try {
-    const parsed: unknown = await request.json();
+    const parsed = await readJson(request);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail("Data pesanan tidak valid.", 400);
     body = parsed as OrderRequest;
   } catch {
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const knownInputError = /tidak valid|tidak ditemukan|tidak mencukupi|tidak aktif|stok produk/i.test(error.message);
+    const knownInputError = /tidak valid|tidak ditemukan|tidak mencukupi|tidak aktif|stok produk|sudah digunakan/i.test(error.message);
     return fail(knownInputError ? error.message : "Pesanan gagal disimpan. Silakan coba lagi.", knownInputError ? 400 : 503);
   }
   revalidateTag("store-products", { expire: 0 });

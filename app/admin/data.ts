@@ -1,5 +1,6 @@
-import { isDeveloperEmail } from "@/lib/auth/developer";
 import "server-only";
+import { getAdminDb } from "@/lib/auth/admin";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 
 import { connection } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -7,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdminCustomer, AdminOrder, AdminProduct } from "@/components/admin/AdminWorkspace";
 
 export async function loadAdminProducts(): Promise<AdminProduct[]> {
-  const db = createSupabaseAdminClient();
+  const db = await getAdminDb();
   const { data, error } = await db.from("products")
     .select("id, slug, name, categories, price, original_price, label, image_url, description, flower_meaning, package_contents, customization_options, stock_quantity, stock_tracked, is_active, created_at")
     .order("created_at", { ascending: true }).limit(500);
@@ -32,7 +33,7 @@ export async function loadAdminProducts(): Promise<AdminProduct[]> {
 }
 
 export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
-  const db = createSupabaseAdminClient();
+  const db = await getAdminDb();
   const { data: rows, error } = await db.from("orders")
     .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
     .order("created_at", { ascending: false }).limit(limit);
@@ -63,7 +64,7 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
 }
 
 export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
-  const db = createSupabaseAdminClient();
+  const db = await getAdminDb();
   const [customersResult, countsResult, adminsResult] = await Promise.all([
     db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(1000),
     db.from("customer_order_counts").select("customer_id, order_count"),
@@ -101,7 +102,7 @@ export async function getAdminRolePermissions() {
 }
 
 export async function loadAdminSidebarSummary() {
-  const db = createSupabaseAdminClient();
+  const db = await getAdminDb();
   const [pendingOrders, outOfStockProducts] = await Promise.all([
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
     db.from("products").select("id", { count: "exact", head: true }).eq("is_active", true).eq("stock_tracked", true).eq("stock_quantity", 0),
@@ -115,7 +116,7 @@ export async function loadAdminSidebarSummary() {
 
 export async function loadAdminOverview() {
   await connection();
-  const db = createSupabaseAdminClient();
+  const db = await getAdminDb();
   const now = new Date();
   const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const monthStart = new Date(tomorrow);

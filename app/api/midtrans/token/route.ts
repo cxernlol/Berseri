@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatMidtransTimestamp, getMidtransConfig, MIDTRANS_ENABLED_PAYMENTS, MIDTRANS_PAYMENT_EXPIRY_MINUTES, parseMidtransExpiryTime } from "@/lib/midtrans";
+import { isOrderToken } from "@/lib/order-access";
+import { readJson } from "@/lib/read-json";
 
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
 
@@ -9,18 +11,21 @@ export async function POST(request: Request) {
   if (!serverKey) return fail("Midtrans belum dikonfigurasi.", 503);
 
   let orderNumber = "";
+  let orderId = "";
   try {
-    const body = (await request.json()) as { orderNumber?: unknown };
+    const body = (await readJson(request)) as { orderNumber?: unknown; orderId?: unknown } | null;
     if (typeof body?.orderNumber === "string") orderNumber = body.orderNumber.trim();
+    if (isOrderToken(body?.orderId)) orderId = body.orderId;
   } catch {
     return fail("Permintaan tidak valid.", 400);
   }
-  if (!orderNumber || orderNumber.length > 64) return fail("Nomor pesanan tidak valid.", 400);
+  if (!orderNumber || orderNumber.length > 64 || !orderId) return fail("Pesanan tidak valid.", 400);
 
   const { data: order, error } = await createSupabaseAdminClient()
     .from("orders")
     .select("order_number, total_amount, payment_status, payment_method, customers(full_name, phone, email)")
     .eq("order_number", orderNumber)
+    .eq("id", orderId)
     .maybeSingle();
 
   if (error) return fail("Gagal memuat data pesanan.", 503);
@@ -30,7 +35,7 @@ export async function POST(request: Request) {
 
   const customer = Array.isArray(order.customers) ? order.customers[0] : order.customers;
   const enabledPayments = MIDTRANS_ENABLED_PAYMENTS[order.payment_method];
-  const origin = request.headers.get("origin") || (request.headers.get("host") ? `https://${request.headers.get("host")}` : "");
+  const origin = "https://www.kembangberseri.my.id";
   const expiryStart = new Date();
   const expiryAt = new Date(expiryStart.getTime() + MIDTRANS_PAYMENT_EXPIRY_MINUTES * 60_000).toISOString();
 
