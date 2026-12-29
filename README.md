@@ -55,7 +55,7 @@ Buka [localhost:3000](http://localhost:3000).
 1. Buat proyek Supabase dan masukkan URL serta key ke `.env.local`.
 2. Untuk database baru, jalankan file di [supabase/migrations](supabase/migrations) sesuai urutan nama file di SQL Editor. Untuk database yang sudah berjalan, jalankan migrasi yang belum diterapkan setelah memeriksa riwayat migrasi dan membuat cadangan.
 3. Aktifkan metode login yang diperlukan di Authentication. Atur Site URL dan Redirect URLs untuk lingkungan lokal dan domain deployment.
-4. Untuk pemulihan kata sandi, gunakan [template recovery](supabase/templates/recovery.html) pada **Authentication → Email Templates → Reset Password**. Izinkan URL callback `/auth/reset-password/callback` dan `/auth/callback` pada setiap domain yang digunakan. Atur SMTP Supabase Auth jika memakai Resend untuk email autentikasi.
+4. Kelola template Reset Password dan Confirm signup di **Authentication → Email Templates**. Izinkan URL callback `/auth/reset-password/callback` dan `/auth/callback` pada setiap domain yang digunakan. Atur SMTP Supabase Auth jika memakai Resend untuk email autentikasi.
 
 Akses admin bergantung pada data `admin_users`. Kelola akun dan peran melalui konfigurasi admin yang tersedia di proyek. Produk dan stok tersimpan di Supabase dan dapat dikelola dari dashboard.
 
