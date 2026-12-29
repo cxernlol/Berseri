@@ -820,15 +820,15 @@ export function CheckoutForm() {
                 <legend className="mb-2 text-xs font-bold text-plum-900">Pilih bank virtual account</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { id: "bca", name: "BCA", detail: "Bank Central Asia", logo: "/banks/bca.png", fit: "cover" },
-                    { id: "bni", name: "BNI", detail: "Bank Negara Indonesia", logo: "/banks/bni.png", fit: "cover" },
-                    { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia", logo: "/banks/bri.png", fit: "cover" },
-                    { id: "permata", name: "Permata", detail: "PermataBank", logo: "/banks/permata.png", fit: "contain" },
+                    { id: "bca", name: "BCA", detail: "Bank Central Asia", logo: "/banks/bca.png" },
+                    { id: "bni", name: "BNI", detail: "Bank Negara Indonesia", logo: "/banks/bni.png" },
+                    { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia", logo: "/banks/bri.png" },
+                    { id: "permata", name: "Permata", detail: "PermataBank", logo: "/banks/permata.png" },
                   ] as const).map((option) => (
                     <label key={option.id} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
                       <input type="radio" name="virtualAccountBank" value={option.id} checked={bank === option.id} onChange={() => setBank(option.id)} className="accent-plum-700" />
                       <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded-lg bg-pastel-bg">
-                        <Image src={option.logo} alt={`Logo ${option.name}`} fill sizes="64px" className={option.fit === "contain" ? "object-contain" : "object-cover"} />
+                        <Image src={option.logo} alt={`Logo ${option.name}`} fill sizes="64px" className="object-contain" />
                       </span>
                       <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block text-[9px] leading-tight text-plum-800/70">{option.detail}</span></span>
                     </label>
