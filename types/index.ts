@@ -51,6 +51,7 @@ export interface OrderForm {
   email: string;
   alamatLengkap: string;
   kota: string;
+  kabupaten: string;
   kodePos: string;
   tanggalPengiriman: string;
   waktuPengiriman: string;

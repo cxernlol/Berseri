@@ -451,6 +451,7 @@ export function CheckoutForm() {
     email: "",
     alamatLengkap: "",
     kota: "",
+    kabupaten: "",
     kodePos: "",
     metodePembayaran: "transfer_bank",
     catatanPesanan: "",
@@ -481,15 +482,20 @@ export function CheckoutForm() {
     };
   }, [cityMenuOpen]);
 
-  const cityLabel = (city: string) => language === "en"
-    ? DELIVERY_CITY_LABELS_EN[city] ?? city
-    : DELIVERY_CITY_LABELS[city] ?? city;
+  const cityLabel = (city: string) => {
+    if (language === "en" && city.startsWith("Kabupaten ")) return regencyLabel(city);
+    if (language === "en") return DELIVERY_CITY_LABELS_EN[city] ?? city;
+    return DELIVERY_CITY_LABELS[city] ?? city;
+  };
   const regencyLabel = (label: string) => language === "en"
     ? `${label.replace(/^Kabupaten /, "")} Regency`
     : label;
-  const selectedCityLabel = cityLabel(form.kota);
-  const selectCity = (city: string) => {
-    setForm((previous) => ({ ...previous, kota: city }));
+  const selectedCityLabel = form.kabupaten
+    ? `${regencyLabel(form.kabupaten)}, ${form.kota}`
+    : cityLabel(form.kota);
+  const selectCity = (city: string, regency?: string) => {
+    setForm((previous) => ({ ...previous, kota: city, kabupaten: regency ?? "" }));
+    cityButtonRef.current?.focus();
     setCityMenuOpen(false);
   };
   const toggleRegency = (label: string) => {
@@ -919,7 +925,7 @@ export function CheckoutForm() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="delivery-city" className="block text-xs font-bold text-plum-900 mb-1">
-                    Kota / Area *
+                    {language === "en" ? "City / Area *" : "Kota / Area *"}
                   </label>
                   <div className="relative">
                     <button
@@ -949,7 +955,7 @@ export function CheckoutForm() {
                       <div
                         ref={cityMenuRef}
                         id="delivery-city-menu"
-                        role="listbox"
+                        role="group"
                         aria-label={language === "en" ? "City or regency options" : "Pilihan kota atau kabupaten"}
                         className="city-dropdown-menu absolute z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-plum-600 bg-[#2b1223] p-1.5 text-xs text-white shadow-xl"
                         onBlur={(event) => {
@@ -976,37 +982,38 @@ export function CheckoutForm() {
                           return <div key={regency.label}>
                             <button
                               type="button"
-                              role="option"
-                              aria-selected={false}
                               aria-label={language === "en"
                                 ? `${regencyLabel(regency.label)}, ${expanded ? "close" : "open"} city or area list`
                                 : `${regency.label}, ${expanded ? "tutup" : "buka"} daftar kota atau area`}
+                              aria-expanded={expanded}
                               onClick={() => toggleRegency(regency.label)}
                               className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left font-semibold hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink"
                             >
                               <span>{regencyLabel(regency.label)}</span>
                               <ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
                             </button>
-                            {expanded ? <div className="border-l border-plum-700/70 ml-3">
+                            {expanded ? <div role="listbox" aria-label={`${regencyLabel(regency.label)} areas`} className="border-l border-plum-700/70 ml-3">
                               {regency.areas.map((area) => <button
                                 key={area}
                                 type="button"
                                 role="option"
-                                aria-selected={form.kota === area}
-                                onClick={() => selectCity(area)}
-                                className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kota === area ? "bg-plum-700 font-semibold" : ""}`}
+                                aria-selected={form.kabupaten === regency.label && form.kota === area}
+                                onClick={() => selectCity(area, regency.label)}
+                                className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kabupaten === regency.label && form.kota === area ? "bg-plum-700 font-semibold" : ""}`}
                               >{area}</button>)}
                             </div> : null}
                           </div>;
                         })}
-                        {DELIVERY_CITIES.filter((city) => !MAJOR_REGENCY_LABELS.has(city)).map((city) => <button
-                          key={city}
-                          type="button"
-                          role="option"
-                          aria-selected={form.kota === city}
-                          onClick={() => selectCity(city)}
-                          className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kota === city ? "bg-plum-700 font-semibold" : ""}`}
-                        >{cityLabel(city)}</button>)}
+                        <div role="listbox" aria-label={language === "en" ? "Direct city options" : "Pilihan kota langsung"}>
+                          {DELIVERY_CITIES.filter((city) => !MAJOR_REGENCY_LABELS.has(city)).map((city) => <button
+                            key={city}
+                            type="button"
+                            role="option"
+                            aria-selected={!form.kabupaten && form.kota === city}
+                            onClick={() => selectCity(city)}
+                            className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${!form.kabupaten && form.kota === city ? "bg-plum-700 font-semibold" : ""}`}
+                          >{cityLabel(city)}</button>)}
+                        </div>
                       </div>
                     ) : null}
                   </div>
