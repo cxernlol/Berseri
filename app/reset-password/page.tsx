@@ -16,14 +16,14 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
+    const hasCallbackError = new URLSearchParams(window.location.search).get("error") === "auth";
     void supabase.auth.getSession().then(({ data }) => {
       const validSession = Boolean(data.session);
       setHasRecoverySession(validSession);
-      if (!validSession) setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk.");
+      if (hasCallbackError) setError("Tautan reset tidak dapat diverifikasi. Minta tautan baru dari halaman masuk.");
+      else if (!validSession) setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk.");
       setCheckingSession(false);
     });
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("error") === "auth") setError("Tautan reset tidak dapat diverifikasi. Minta tautan baru dari halaman masuk.");
   }, []);
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
