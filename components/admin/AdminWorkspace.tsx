@@ -20,7 +20,7 @@ import {
 } from "@/app/admin/actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/language/LanguageProvider";
-import { getProductImagePath, isAllowedProductImageUrl, maxProductImageSize, productImageBucket } from "@/lib/products/product-image";
+import { isAllowedProductImageUrl, maxProductImageSize, productImageBucket } from "@/lib/products/product-image";
 
 export type AdminProduct = ProductInput & { isActive: boolean };
 export type AdminOrder = {
@@ -109,12 +109,13 @@ type AdminOverview = {
   charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[]>;
 };
 
-export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview, canManageRoles = false }: {
+export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview, canManageRoles = false, canDemotePrimary = false }: {
   view: AdminView;
   products?: AdminProduct[];
   orders?: AdminOrder[];
   customers?: AdminCustomer[];
   canManageRoles?: boolean;
+  canDemotePrimary?: boolean;
   overview?: AdminOverview;
 }) {
   const router = useRouter();
@@ -123,7 +124,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const { showToast } = useToast();
   const [productDraft, setProductDraft] = useState<ProductInput | null>(null);
   const [productImageLoadError, setProductImageLoadError] = useState(false);
-  const [originalProductImage, setOriginalProductImage] = useState<string | null>(null);
   const [stagedImagePath, setStagedImagePath] = useState<string | null>(null);
   const [stagedImageUrl, setStagedImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -134,6 +134,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
   const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
   const [customerToChangeRole, setCustomerToChangeRole] = useState<AdminCustomer | null>(null);
+  const [selectedRole, setSelectedRole] = useState<"user" | "admin">("user");
   const [roleHoldProgress, setRoleHoldProgress] = useState(0);
   const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
   const deleteHoldInterval = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -188,11 +189,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) {
       const storage = createSupabaseBrowserClient().storage.from(productImageBucket);
-      const oldPath = originalProductImage ? getProductImagePath(originalProductImage) : null;
-      if (oldPath && originalProductImage !== productDraft.gambar) await storage.remove([oldPath]);
       if (stagedImagePath && productDraft.gambar !== stagedImageUrl) await storage.remove([stagedImagePath]);
       setProductDraft(null);
-      setOriginalProductImage(null);
       setStagedImagePath(null);
       setStagedImageUrl(null);
       router.refresh();
@@ -202,7 +200,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   function editProduct(product: ProductInput) {
     setProductDraft({ ...product });
     setProductImageLoadError(false);
-    setOriginalProductImage(product.gambar || null);
     setStagedImagePath(null);
     setStagedImageUrl(null);
   }
@@ -210,7 +207,6 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   async function closeProductDraft() {
     if (stagedImagePath) await createSupabaseBrowserClient().storage.from(productImageBucket).remove([stagedImagePath]);
     setProductDraft(null);
-    setOriginalProductImage(null);
     setStagedImagePath(null);
     setStagedImageUrl(null);
   }
@@ -225,32 +221,37 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     }
 
     setUploadingImage(true);
-    const supabase = createSupabaseBrowserClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setUploadingImage(false);
-      showToast("Sesi admin tidak ditemukan. Silakan masuk kembali.", "error");
-      return;
-    }
-    const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-    const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-    const { error } = await supabase.storage.from(productImageBucket).upload(path, file, {
-      cacheControl: "31536000",
-      contentType: file.type,
-      upsert: false,
-    });
-    setUploadingImage(false);
-    if (error) {
-      showToast("Foto produk gagal diunggah. Pastikan migrasi storage sudah dijalankan.", "error");
-      return;
-    }
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        showToast("Sesi admin tidak ditemukan. Silakan masuk kembali.", "error");
+        return;
+      }
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from(productImageBucket).upload(path, file, {
+        cacheControl: "31536000",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (error) {
+        showToast("Foto produk gagal diunggah. Pastikan migrasi storage sudah dijalankan.", "error");
+        return;
+      }
 
-    const { data: { publicUrl } } = supabase.storage.from(productImageBucket).getPublicUrl(path);
-    if (stagedImagePath) await supabase.storage.from(productImageBucket).remove([stagedImagePath]);
-    setStagedImagePath(path);
-    setStagedImageUrl(publicUrl);
-    setProductDraft((current) => current ? { ...current, gambar: publicUrl } : current);
-    showToast("Foto diunggah. Simpan produk untuk menerapkan perubahan.", "success");
+      const { data: { publicUrl } } = supabase.storage.from(productImageBucket).getPublicUrl(path);
+      if (stagedImagePath) await supabase.storage.from(productImageBucket).remove([stagedImagePath]);
+      setProductImageLoadError(false);
+      setStagedImagePath(path);
+      setStagedImageUrl(publicUrl);
+      setProductDraft((current) => current ? { ...current, gambar: publicUrl } : current);
+      showToast("Foto diunggah. Simpan produk untuk menerapkan perubahan.", "success");
+    } catch {
+      showToast("Foto produk gagal diunggah. Periksa koneksi dan coba lagi.", "error");
+    } finally {
+      setUploadingImage(false);
+    }
   }
 
   async function changeOrderStatus(orderId: string, status: string) {
@@ -306,7 +307,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
   async function confirmCustomerAdminRoleChange(customer: AdminCustomer) {
     setBusyId(customer.id);
-    const result = await setCustomerAdminRole(customer.id, !customer.isAdmin);
+    const result = await setCustomerAdminRole(customer.id, customer.isPrimaryAdmin || selectedRole === "admin");
     setBusyId(null);
     closeCustomerRoleDialog();
     showToast(result.message, result.success ? "success" : "error");
@@ -323,7 +324,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   function startCustomerRoleHold(customer: AdminCustomer) {
-    if (busyId === customer.id || roleHoldInterval.current || roleHoldCompleted.current) return;
+    if (busyId === customer.id || roleHoldInterval.current || roleHoldCompleted.current || (!customer.isPrimaryAdmin && (selectedRole === "admin") === customer.isAdmin)) return;
     roleHoldStartedAt.current = Date.now();
     roleHoldInterval.current = setInterval(() => {
       const progress = Math.min(1, (Date.now() - roleHoldStartedAt.current) / 2400);
@@ -395,7 +396,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     const matchesRole = customerFilter === "all" || (customerFilter === "admins" ? customer.isAdmin : !customer.isAdmin);
     return matchesSearch && matchesRole;
   });
-  const isPromotingRoleChange = customerToChangeRole ? !customerToChangeRole.isAdmin : false;
+  const isPromotingRoleChange = selectedRole === "admin" && !customerToChangeRole?.isAdmin;
+  const roleChanged = Boolean(customerToChangeRole && (customerToChangeRole.isPrimaryAdmin || (selectedRole === "admin") !== customerToChangeRole.isAdmin));
   const productImagePreview = (() => {
     if (!productDraft?.gambar) return null;
     try {
@@ -468,7 +470,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "products" ? <section id="produk" aria-labelledby="products-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setProductImageLoadError(false); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setProductImageLoadError(false); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
 
         {productDraft ? <form onSubmit={submitProduct} className="mb-6 rounded-2xl border border-plum-200 bg-pastel-bg p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" disabled={uploadingImage} onClick={() => void closeProductDraft()} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white disabled:opacity-50" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>
@@ -503,7 +505,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
+        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill unoptimized sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
@@ -511,7 +513,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 id="customers-title" className="text-lg font-bold">Pelanggan dan pengguna</h2>
-              <p className="mt-1 text-xs text-plum-800/65">{canManageRoles ? "Admin utama dapat memberikan atau mencabut akses admin. Role admin utama tidak dapat dihapus." : "Admin dapat menghapus akun pelanggan, tetapi tidak dapat mengubah role admin lain."}</p>
+              <p className="mt-1 text-xs text-plum-800/65">{canManageRoles ? "Admin utama dan developer dapat mengelola akses admin. Akun yang dilindungi tidak dapat dihapus." : "Admin dapat menghapus akun pelanggan, tetapi tidak dapat mengubah role admin lain."}</p>
             </div>
             <label className="relative block w-full sm:max-w-xs">
               <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" />
@@ -525,18 +527,27 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             })}
           </div>
         </div>
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td className="px-3 py-3"><div className="flex flex-wrap gap-2">{canManageRoles && !customer.isPrimaryAdmin ? <button type="button" disabled={busyId === customer.id} onClick={() => { roleHoldCompleted.current = false; setRoleHoldProgress(0); setCustomerToChangeRole(customer); }} className="min-h-9 cursor-pointer rounded-full border border-plum-300 px-3 py-2 font-semibold text-plum-900 hover:bg-plum-50 disabled:opacity-50">{customer.isAdmin ? "Jadikan pengguna" : "Jadikan admin"}</button> : null}{!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus akun</button> : null}</div></td></tr>)}</tbody></table></div>}
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td className="px-3 py-3"><div className="flex items-center gap-2">
+              {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={() => { roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-plum-200 text-plum-800 hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
+              {!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-red-300 text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
+            </div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {customerToChangeRole ? <div className="fixed inset-0 z-[100] grid place-items-center bg-plum-950/50 px-4 py-8 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget && busyId !== customerToChangeRole.id) closeCustomerRoleDialog(); }}>
         <section role="alertdialog" aria-modal="true" aria-labelledby="change-customer-role-title" aria-describedby="change-customer-role-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
-          <h2 id="change-customer-role-title" className="text-center text-lg font-bold text-plum-950">{isPromotingRoleChange ? "Berikan hak akses admin?" : "Turunkan admin menjadi pengguna biasa?"}</h2>
+          <h2 id="change-customer-role-title" className="text-center text-lg font-bold text-plum-950">Edit pengguna</h2>
           <p className="mt-3 text-center text-sm font-semibold text-plum-900">{customerToChangeRole.name}</p>
-          <p id="change-customer-role-description" className="mt-2 text-center text-xs leading-5 text-plum-800">{isPromotingRoleChange ? "Akun ini akan mendapat akses ke dashboard admin dan pengelolaan toko." : "Akses dashboard admin akun ini akan dicabut. Hanya admin utama yang dapat mengubah role admin."}</p>
+          <p id="change-customer-role-description" className="mt-2 text-center text-xs leading-5 text-plum-800">{customerToChangeRole.isPrimaryAdmin ? "Menurunkan admin utama akan mencabut hak mengelola role admin lain." : "Pilih role pengguna, lalu tekan dan tahan tombol simpan."}</p>
+          <label className="mt-4 block text-xs font-semibold text-plum-900">Role
+            <select value={selectedRole} onChange={(event) => { stopCustomerRoleHold(); setSelectedRole(event.target.value as "user" | "admin"); }} disabled={busyId === customerToChangeRole.id || customerToChangeRole.isPrimaryAdmin} className="mt-1.5 block min-h-11 w-full rounded-xl border border-plum-200 bg-white px-3 text-sm text-plum-900">
+              {!customerToChangeRole.isPrimaryAdmin ? <option value="user">User</option> : null}
+              <option value="admin">Admin</option>
+            </select>
+          </label>
           <div className="mt-5 flex items-center justify-between gap-3">
-            <button type="button" disabled={busyId === customerToChangeRole.id} onPointerDown={(event) => handleRolePointerDown(event, customerToChangeRole)} onPointerUp={stopCustomerRoleHold} onPointerCancel={stopCustomerRoleHold} onPointerLeave={stopCustomerRoleHold} onKeyDown={(event) => handleRoleKeyDown(event, customerToChangeRole)} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopCustomerRoleHold(); }} onBlur={stopCustomerRoleHold} aria-label={isPromotingRoleChange ? "Tekan dan tahan untuk memberikan akses admin" : "Tekan dan tahan untuk menurunkan role admin"} className={`relative min-h-11 min-w-36 touch-none select-none overflow-hidden rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 ${isPromotingRoleChange ? "bg-plum-800" : "bg-red-800"}`}>
-              <span aria-hidden="true" className={`absolute inset-y-0 left-0 transition-[width] duration-75 ease-linear ${isPromotingRoleChange ? "bg-plum-500" : "bg-red-500"}`} style={{ width: `${roleHoldProgress * 100}%` }} />
-              <span className="relative">{busyId === customerToChangeRole.id ? "Menyimpan…" : roleHoldProgress > 0 ? "Tahan…" : isPromotingRoleChange ? "Jadikan admin" : "Jadikan pengguna"}</span>
+            <button type="button" disabled={busyId === customerToChangeRole.id || !roleChanged} onPointerDown={(event) => handleRolePointerDown(event, customerToChangeRole)} onPointerUp={stopCustomerRoleHold} onPointerCancel={stopCustomerRoleHold} onPointerLeave={stopCustomerRoleHold} onKeyDown={(event) => handleRoleKeyDown(event, customerToChangeRole)} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopCustomerRoleHold(); }} onBlur={stopCustomerRoleHold} aria-label="Tekan dan tahan untuk menyimpan role" className={`relative min-h-11 min-w-36 touch-none select-none overflow-hidden rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 ${isPromotingRoleChange && !customerToChangeRole.isPrimaryAdmin ? "bg-plum-800" : "bg-red-800"}`}>
+              <span aria-hidden="true" className={`absolute inset-y-0 left-0 transition-[width] duration-75 ease-linear ${isPromotingRoleChange && !customerToChangeRole.isPrimaryAdmin ? "bg-plum-500" : "bg-red-500"}`} style={{ width: `${roleHoldProgress * 100}%` }} />
+              <span className="relative">{busyId === customerToChangeRole.id ? "Menyimpan…" : roleHoldProgress > 0 ? "Tahan…" : "Simpan role"}</span>
             </button>
             <button type="button" disabled={busyId === customerToChangeRole.id} onClick={closeCustomerRoleDialog} className="min-h-11 min-w-28 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 py-2.5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg disabled:opacity-50">Batal</button>
           </div>

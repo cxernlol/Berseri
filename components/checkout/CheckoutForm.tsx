@@ -685,6 +685,7 @@ export function CheckoutForm() {
                       src={it.product.gambar}
                       alt={it.product.nama}
                       fill
+                      unoptimized
                       sizes="40px"
                       className="object-cover"
                     />

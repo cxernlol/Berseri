@@ -118,6 +118,7 @@ export function CartView() {
                     src={item.product.gambar}
                     alt={item.product.nama}
                     fill
+                      unoptimized
                     sizes="100px"
                     className="object-cover"
                   />

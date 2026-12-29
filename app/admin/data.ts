@@ -1,3 +1,4 @@
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import "server-only";
 
 import { connection } from "next/server";
@@ -72,7 +73,7 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
   const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
   return (customersResult.data ?? [])
-    .filter((customer) => customer.auth_user_id)
+    .filter((customer) => customer.auth_user_id && !isDeveloperEmail(customer.email))
     .map((customer) => {
       const admin = customer.email ? adminsByEmail.get(customer.email.toLowerCase()) : undefined;
       return {
@@ -88,14 +89,15 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
     });
 }
 
-export async function canManageAdminRoles() {
+export async function getAdminRolePermissions() {
   const auth = await createSupabaseServerClient();
   const { data: { user } } = await auth.auth.getUser();
-  if (!user?.email) return false;
+  if (!user?.email || !user.email_confirmed_at) return { canManageRoles: false, canDemotePrimary: false };
   const { data, error } = await createSupabaseAdminClient().from("admin_users")
-    .select("is_primary_admin").ilike("email", user.email).maybeSingle();
+    .select("is_primary_admin").eq("email", user.email.trim().toLowerCase()).maybeSingle();
   if (error) throw error;
-  return data?.is_primary_admin === true;
+  const canDemotePrimary = Boolean(data && isDeveloperEmail(user.email));
+  return { canManageRoles: Boolean(data?.is_primary_admin || canDemotePrimary), canDemotePrimary };
 }
 
 export async function loadAdminSidebarSummary() {

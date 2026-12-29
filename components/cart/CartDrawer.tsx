@@ -134,6 +134,7 @@ export function CartDrawer() {
                           src={item.product.gambar}
                           alt={item.product.nama}
                           fill
+                      unoptimized
                           sizes="80px"
                           className="object-cover"
                         />

@@ -1,7 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
-import { PRODUCTS } from "@/data/products";
 import type { Product } from "@/types";
 
 type ProductRow = {
@@ -64,7 +63,7 @@ export async function getAllProducts(): Promise<Product[]> {
 
   if (error) {
     console.error("Supabase product catalog could not be loaded.", error.message);
-    return PRODUCTS.map((product) => ({ ...product, stockTracked: false, stockQuantity: 0 }));
+    throw new Error("Katalog produk gagal dimuat dari Supabase.");
   }
 
   return (data as ProductRow[]).map(toProduct);
