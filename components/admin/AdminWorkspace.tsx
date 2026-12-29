@@ -133,6 +133,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState<"all" | "admins" | "users">("all");
   const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
+  const [productToDelete, setProductToDelete] = useState<AdminProduct | null>(null);
+  const deleteTargetId = customerToDelete?.id ?? productToDelete?.id;
   const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
   const [customerToChangeRole, setCustomerToChangeRole] = useState<AdminCustomer | null>(null);
   const [selectedRole, setSelectedRole] = useState<"user" | "admin" | "primary">("user");
@@ -151,20 +153,21 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }, []);
 
   useEffect(() => {
-    if (!customerToDelete) return;
+    if (!deleteTargetId) return;
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape" && busyId !== customerToDelete.id) {
+      if (event.key === "Escape" && busyId !== deleteTargetId) {
         if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
         deleteHoldInterval.current = null;
         deleteHoldStartedAt.current = 0;
         deleteHoldCompleted.current = false;
         setDeleteHoldProgress(0);
         setCustomerToDelete(null);
+        setProductToDelete(null);
       }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [customerToDelete, busyId]);
+  }, [deleteTargetId, busyId]);
 
   useEffect(() => {
     if (!customerToChangeRole) return;
@@ -286,28 +289,30 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   async function removeProduct(product: AdminProduct) {
-    if (!product.id || !window.confirm(`Hapus produk “${product.nama}” secara permanen?`)) return;
+    if (!product.id) return;
     setBusyId(product.id);
     const result = await deleteProduct(product.id);
     setBusyId(null);
+    closeDeleteDialog();
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) router.refresh();
   }
 
-  function closeCustomerDeleteDialog() {
+  function closeDeleteDialog() {
     if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
     deleteHoldInterval.current = null;
     deleteHoldStartedAt.current = 0;
     deleteHoldCompleted.current = false;
     setDeleteHoldProgress(0);
     setCustomerToDelete(null);
+    setProductToDelete(null);
   }
 
   async function deleteCustomer(customer: AdminCustomer) {
     setBusyId(customer.id);
     const result = await deleteCustomerAccount(customer.id);
     setBusyId(null);
-    closeCustomerDeleteDialog();
+    closeDeleteDialog();
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) router.refresh();
   }
@@ -364,8 +369,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (!event.repeat) startCustomerRoleHold(customer);
   }
 
-  function startCustomerDeleteHold(customer: AdminCustomer) {
-    if (busyId === customer.id || deleteHoldInterval.current || deleteHoldCompleted.current) return;
+  function startDeleteHold(id: string, onComplete: () => void) {
+    if (busyId === id || deleteHoldInterval.current || deleteHoldCompleted.current) return;
     deleteHoldStartedAt.current = Date.now();
     deleteHoldInterval.current = setInterval(() => {
       const progress = Math.min(1, (Date.now() - deleteHoldStartedAt.current) / 2700);
@@ -374,12 +379,12 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
         deleteHoldInterval.current = null;
         deleteHoldCompleted.current = true;
-        void deleteCustomer(customer);
+        onComplete();
       }
     }, 24);
   }
 
-  function stopCustomerDeleteHold() {
+  function stopDeleteHold() {
     if (deleteHoldCompleted.current) return;
     if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
     deleteHoldInterval.current = null;
@@ -387,15 +392,9 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     setDeleteHoldProgress(0);
   }
 
-  function handleDeletePointerDown(event: PointerEvent<HTMLButtonElement>, customer: AdminCustomer) {
-    event.preventDefault();
-    startCustomerDeleteHold(customer);
-  }
-
-  function handleDeleteKeyDown(event: KeyboardEvent<HTMLButtonElement>, customer: AdminCustomer) {
-    if (event.key !== " " && event.key !== "Enter") return;
-    event.preventDefault();
-    if (!event.repeat) startCustomerDeleteHold(customer);
+  function confirmDeleteTarget() {
+    if (productToDelete) void removeProduct(productToDelete);
+    else if (customerToDelete) void deleteCustomer(customerToDelete);
   }
 
   const visibleCustomers = customers.filter((customer) => {
@@ -513,7 +512,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td data-label="Produk" className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill unoptimized sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td data-label="Harga" className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td data-label="Stok" className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td data-label="Status" className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => void removeProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
+        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td data-label="Produk" className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill unoptimized sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td data-label="Harga" className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td data-label="Stok" className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td data-label="Status" className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => { if (product.id) { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setProductToDelete(product); } }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
@@ -563,17 +562,17 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         </section>
       </div> : null}
 
-      {customerToDelete ? <div className="fixed inset-0 z-[100] grid place-items-center bg-plum-950/50 px-4 py-8 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget && busyId !== customerToDelete.id) closeCustomerDeleteDialog(); }}>
-        <section role="alertdialog" aria-modal="true" aria-labelledby="delete-customer-title" aria-describedby="delete-customer-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
-          <h2 id="delete-customer-title" className="text-center text-lg font-bold text-plum-950">Apakah ingin men-delete user ini?</h2>
-          <p className="mt-3 text-center text-sm font-semibold text-plum-900">{customerToDelete.name}</p>
-          <p id="delete-customer-description" className="mt-2 text-center text-xs leading-5 text-plum-800">Lanjutkan hanya jika pelanggan telah meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini.</p>
+      {deleteTargetId ? <div className="fixed inset-0 z-[100] grid place-items-center bg-plum-950/50 px-4 py-8 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget && busyId !== deleteTargetId) closeDeleteDialog(); }}>
+        <section role="alertdialog" aria-modal="true" aria-labelledby="delete-target-title" aria-describedby="delete-target-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
+          <h2 id="delete-target-title" className="text-center text-lg font-bold text-plum-950">{productToDelete ? "Hapus produk ini?" : "Apakah ingin men-delete user ini?"}</h2>
+          <p className="mt-3 text-center text-sm font-semibold text-plum-900">{productToDelete?.nama ?? customerToDelete?.name}</p>
+          <p id="delete-target-description" className="mt-2 text-center text-xs leading-5 text-plum-800">{productToDelete ? "Produk akan dihapus secara permanen. Tekan dan tahan Delete untuk melanjutkan." : "Lanjutkan hanya jika pelanggan telah meminta penghapusan akun. Riwayat transaksi tetap tersimpan tanpa tautan ke akun ini."}</p>
           <div className="mt-5 flex items-center justify-between gap-3">
-            <button type="button" disabled={busyId === customerToDelete.id} onPointerDown={(event) => handleDeletePointerDown(event, customerToDelete)} onPointerUp={stopCustomerDeleteHold} onPointerCancel={stopCustomerDeleteHold} onPointerLeave={stopCustomerDeleteHold} onKeyDown={(event) => handleDeleteKeyDown(event, customerToDelete)} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopCustomerDeleteHold(); }} onBlur={stopCustomerDeleteHold} aria-label={busyId === customerToDelete.id ? "Menghapus akun" : `Tekan dan tahan untuk menghapus akun ${customerToDelete.name}`} className="relative min-h-11 min-w-28 overflow-hidden rounded-xl bg-red-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70">
+            <button type="button" disabled={busyId === deleteTargetId} onContextMenu={(event) => event.preventDefault()} onPointerDown={(event) => { event.preventDefault(); startDeleteHold(deleteTargetId, confirmDeleteTarget); }} onPointerUp={stopDeleteHold} onPointerCancel={stopDeleteHold} onPointerLeave={stopDeleteHold} onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) startDeleteHold(deleteTargetId, confirmDeleteTarget); } }} onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") stopDeleteHold(); }} onBlur={stopDeleteHold} aria-label={`Tekan dan tahan untuk menghapus ${productToDelete ? "produk" : "akun"} ${productToDelete?.nama ?? customerToDelete?.name}`} className="relative min-h-11 min-w-28 touch-none select-none overflow-hidden rounded-xl bg-red-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:cursor-wait disabled:opacity-70">
               <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-red-500 transition-[width] duration-75 ease-linear" style={{ width: `${deleteHoldProgress * 100}%` }} />
-              <span className="relative">{busyId === customerToDelete.id ? "Menghapus…" : deleteHoldProgress > 0 ? "Tahan…" : "Delete"}</span>
+              <span className="relative">{busyId === deleteTargetId ? "Menghapus…" : deleteHoldProgress > 0 ? "Tahan…" : "Delete"}</span>
             </button>
-            <button type="button" disabled={busyId === customerToDelete.id} onClick={closeCustomerDeleteDialog} className="min-h-11 min-w-28 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 py-2.5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={busyId === deleteTargetId} onClick={closeDeleteDialog} className="min-h-11 min-w-28 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 py-2.5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg disabled:opacity-50">Cancel</button>
           </div>
         </section>
       </div> : null}
