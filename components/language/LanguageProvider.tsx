@@ -32,6 +32,8 @@ const translations: Record<string, string> = {
   "Tambah kuantitas": "Increase quantity",
   "Hapus item": "Remove item",
   "Bahasa Indonesia": "Indonesian",
+  "Tampilkan kata sandi": "Show password",
+  "Sembunyikan kata sandi": "Hide password",
   "Toggle menu": "Toggle menu",
   "Memuat halaman...": "Loading page...",
   "Memuat produk...": "Loading product...",
