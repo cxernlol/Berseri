@@ -70,7 +70,7 @@ function LoginForm() {
     if (resetCooldown > 0) return;
     setPending(true);
     const { error } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email, {
-      redirectTo: new URL("/auth/callback?next=/reset-password", window.location.origin).toString(),
+      redirectTo: new URL("/auth/reset-password/callback", window.location.origin).toString(),
     });
     setPending(false);
     if (error) {
