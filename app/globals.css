@@ -171,6 +171,44 @@ body {
   }
 }
 
+@media print {
+  body:has(> #order-print-root) {
+    display: block !important;
+    min-height: 0 !important;
+    background: white !important;
+  }
+
+  body:has(> #order-print-root) > :not(#order-print-root) {
+    display: none !important;
+  }
+
+  #order-print-root {
+    display: block !important;
+    color: black;
+    font-family: Arial, sans-serif;
+  }
+
+  #order-print-root h1 {
+    font-size: 20pt;
+    font-weight: bold;
+  }
+
+  #order-print-root > p {
+    margin: 0 0 12pt;
+  }
+
+  #order-print-root [data-order-card] {
+    padding: 0;
+    border: 0;
+  }
+
+  #order-print-root [data-order-card] * {
+    color: black !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

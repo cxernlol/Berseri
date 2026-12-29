@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, ShoppingCart } from "lucide-react";
+import { BadgeCheck, ClipboardList, ShoppingCart } from "lucide-react";
 import { AccountSettings } from "@/components/auth/AccountSettings";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { ProfileAvatarEditor } from "@/components/auth/ProfileAvatarEditor";
@@ -22,10 +22,16 @@ export default async function AccountSettingsPage() {
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-plum-600">Akun saya</p>
         <h1 className="mt-1 text-3xl font-bold text-plum-900">Pengaturan akun</h1>
       </div>
-      <Link href="/katalog" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-plum-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-plum-700">
-        <ShoppingCart aria-hidden="true" className="h-4 w-4" />
-        Belanja bunga
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/dashboard/pesanan" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-plum-200 px-4 text-sm font-semibold text-plum-800 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">
+          <ClipboardList aria-hidden="true" className="h-4 w-4" />
+          Riwayat Pesanan
+        </Link>
+        <Link href="/katalog" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-plum-600 px-4 text-sm font-bold text-white transition-colors hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600">
+          <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+          Belanja bunga
+        </Link>
+      </div>
     </header>
 
     <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
