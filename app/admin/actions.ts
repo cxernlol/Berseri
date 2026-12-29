@@ -221,13 +221,13 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
     const { data: targetRole, error: roleError } = await db.from("admin_users").select("is_primary_admin").eq("email", email).maybeSingle();
     if (roleError) return { success: false, message: "Role pengguna gagal dimuat." };
     if (targetRole?.is_primary_admin) {
-      if (!makeAdmin || !(await isCurrentDeveloper(db))) return { success: false, message: "Hanya Developer yang dapat menurunkan admin utama." };
-      const { data, error } = await db.from("admin_users").update({ is_primary_admin: false })
-        .eq("email", email).eq("is_primary_admin", true).select("email").maybeSingle();
+      if (!(await isCurrentDeveloper(db))) return { success: false, message: "Hanya Developer yang dapat menurunkan admin utama." };
+      const query = makeAdmin ? db.from("admin_users").update({ is_primary_admin: false }) : db.from("admin_users").delete();
+      const { data, error } = await query.eq("email", email).eq("is_primary_admin", true).select("email").maybeSingle();
       if (error || !data) return { success: false, message: "Role admin utama gagal diperbarui." };
       revalidatePath("/admin/pelanggan");
       revalidatePath("/admin");
-      return { success: true, message: "Admin utama berhasil diturunkan menjadi admin." };
+      return { success: true, message: makeAdmin ? "Admin utama berhasil diturunkan menjadi admin." : "Admin utama berhasil diturunkan menjadi pengguna." };
     }
     if (makeAdmin) {
       const { error } = await db.from("admin_users").upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
