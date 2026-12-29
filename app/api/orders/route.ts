@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   if (!isOrderToken(body.attemptId) || !form || !Array.isArray(items) || !items.length || items.length > 50 || channel !== "checkout") {
     return fail("Data pesanan tidak lengkap.", 400);
   }
-  if (form.metodePembayaran !== "transfer_bank" && form.metodePembayaran !== "qris" && form.metodePembayaran !== "kartu_kredit") {
+  if (form.metodePembayaran !== "transfer_bank" && form.metodePembayaran !== "qris") {
     return fail("Metode pembayaran tidak valid.", 400);
   }
 
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     p_user_id: user?.id ?? null,
     p_customer_name: name,
     p_phone: phone,
-    p_email: email ?? user?.email ?? null,
+    p_email: user?.email ?? email,
     p_delivery_address: address || null,
     p_delivery_city: typeof form.kota === "string" ? form.kota.trim().slice(0, 120) || null : null,
     p_delivery_postal_code: typeof form.kodePos === "string" ? form.kodePos.trim().slice(0, 20) || null : null,

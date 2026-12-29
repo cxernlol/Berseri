@@ -15,8 +15,6 @@ const orderStatuses: Record<string, string> = {
 const paymentMethods: Record<string, string> = {
   transfer_bank: "Transfer bank",
   qris: "QRIS",
-  cod: "Bayar di tempat",
-  kartu_kredit: "Kartu kredit",
 };
 
 function displayCustomization(value: unknown) {
