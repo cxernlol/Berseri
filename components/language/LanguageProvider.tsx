@@ -205,7 +205,7 @@ const translations: Record<string, string> = {
   "Mulai siapkan": "Start preparing",
   "Tandai selesai": "Mark complete",
   transfer_bank: "bank transfer",
-  qris: "QRIS",
+  QRIS: "QRIS",
   cod: "cash on delivery",
   "Total omset": "Total revenue",
   "Catatan": "Notes",
