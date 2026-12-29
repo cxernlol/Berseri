@@ -19,15 +19,25 @@ export default function RegisterPage() {
     setError("");
     setMessage("");
     setPending(true);
-    const { data, error } = await createSupabaseBrowserClient().auth.signUp({
-      email,
+    const supabase = createSupabaseBrowserClient();
+    const normalizedEmail = email.trim().toLowerCase();
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
       password,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     setPending(false);
-    if (error) return setError(error.message);
+    if (error) {
+      const duplicateEmail = /already registered|already exists|user_already_exists/i.test(error.message);
+      return setError(duplicateEmail
+        ? "Pendaftaran tidak dapat diproses. Jika akun sudah terdaftar, silakan masuk atau reset kata sandi."
+        : error.message);
+    }
+    if (data.user?.identities?.length === 0) {
+      return setError("Pendaftaran tidak dapat diproses. Jika akun sudah terdaftar, silakan masuk atau reset kata sandi.");
+    }
     if (data.session && data.user) {
-      const { error: loginError } = await createSupabaseBrowserClient().from("user_logins").insert({
+      const { error: loginError } = await supabase.from("user_logins").insert({
         user_id: data.user.id,
         provider: "email",
       });
