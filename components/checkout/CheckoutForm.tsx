@@ -611,7 +611,7 @@ export function CheckoutForm() {
           <p className="text-xs sm:text-sm text-plum-800/80">
             Nomor Pesanan: <span className="font-mono font-bold text-plum-900">{orderComplete.orderNumber}</span>
           </p>
-          <p className="text-xs text-plum-800/60 max-w-md mx-auto">
+          <p className="text-xs text-plum-800/70 max-w-md mx-auto">
             {orderComplete.paid
               ? orderComplete.requiresReview ? "Pembayaran diterima setelah pembatalan. Tim Kembang Berseri akan meninjau pengembalian dana." : "Pembayaranmu telah diterima. Tim Kembang Berseri akan segera memproses pesananmu."
               : orderComplete.failed
@@ -1082,7 +1082,7 @@ export function CheckoutForm() {
                         <IconComp className="w-4 h-4 text-plum-700" />
                         <span>{m.title}</span>
                       </div>
-                      <p className="text-[11px] text-plum-800/60 mt-0.5">
+                      <p className="text-[11px] text-plum-800/70 mt-0.5">
                         {m.subtitle}
                       </p>
                     </div>
@@ -1148,7 +1148,7 @@ export function CheckoutForm() {
                   </div>
                   <div>
                     <p className="font-bold text-plum-900 line-clamp-1">{it.product.nama}</p>
-                    <p className="text-[10px] text-plum-800/60">Qty: {it.quantity}</p>
+                    <p className="text-[10px] text-plum-800/70">Qty: {it.quantity}</p>
                   </div>
                 </div>
                 <span className="font-semibold text-plum-900 whitespace-nowrap">
@@ -1190,7 +1190,7 @@ export function CheckoutForm() {
 
           </div>
 
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-plum-800/60">
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-plum-800/70">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Transaksi aman & terjamin</span>
           </div>
