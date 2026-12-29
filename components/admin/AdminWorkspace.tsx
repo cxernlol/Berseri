@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Check, ClipboardList, Edit3, Package, Plus, Search, Trash2, UsersRound, X } from "lucide-react";
+import { Check, ClipboardList, Edit3, Package, Plus, Search, SlidersHorizontal, Trash2, UsersRound, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { formatRupiah } from "@/lib/utils";
 import type { ProductCategory } from "@/types";
@@ -131,6 +131,9 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [saving, setSaving] = useState(false);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState<"all" | "admins" | "users">("all");
+  const [showCustomerFilters, setShowCustomerFilters] = useState(false);
+  const [visibleProducts, updateOptimisticProduct] = useOptimistic(products, (current, update: { id: string; active: boolean }) =>
+    current.map((product) => product.id === update.id ? { ...product, isActive: update.active } : product));
   const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
   const [productToDelete, setProductToDelete] = useState<AdminProduct | null>(null);
   const deleteTargetId = customerToDelete?.id ?? productToDelete?.id;
@@ -279,12 +282,24 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     if (result.success) router.refresh();
   }
 
-  async function toggleProduct(product: AdminProduct) {
-    setBusyId(product.id ?? "");
-    const result = await setProductActive(product.id ?? "", !product.isActive);
-    setBusyId(null);
-    showToast(result.message, result.success ? "success" : "error");
-    if (result.success) router.refresh();
+  function toggleProduct(product: AdminProduct) {
+    if (!product.id) return;
+    const id = product.id;
+    const active = !product.isActive;
+    setBusyId(id);
+    showToast(active ? "Mengaktifkan produk…" : "Menonaktifkan produk…", "info");
+    startTransition(async () => {
+      try {
+        updateOptimisticProduct({ id, active });
+        const result = await setProductActive(id, active);
+        showToast(result.message, result.success ? "success" : "error");
+        if (result.success) router.refresh();
+      } catch {
+        showToast("Status produk gagal diperbarui.", "error");
+      } finally {
+        setBusyId(null);
+      }
+    });
   }
 
   async function removeProduct(product: AdminProduct) {
@@ -510,7 +525,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving || uploadingImage} onClick={() => void closeProductDraft()} className="min-h-10 cursor-pointer rounded-full border border-plum-200 px-4 py-2 text-xs font-semibold text-plum-700 hover:bg-white disabled:opacity-50">Batal</button><button type="submit" disabled={saving || uploadingImage} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 disabled:opacity-50">{saving ? "Menyimpan..." : uploadingImage ? "Mengunggah foto..." : <><Check aria-hidden="true" className="h-4 w-4" />Simpan produk</>}</button></div>
         </form> : null}
 
-        {products.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{products.map((product) => <tr key={product.id} className="align-middle"><td data-label="Produk" className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill unoptimized sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td data-label="Harga" className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td data-label="Stok" className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td data-label="Status" className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => void toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => { if (product.id) { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setProductToDelete(product); } }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
+        {visibleProducts.length === 0 ? <EmptyState text="Belum ada produk di database." /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[700px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Stok</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleProducts.map((product) => <tr key={product.id} className="align-middle"><td data-label="Produk" className="px-3 py-3"><div className="flex items-center gap-3"><div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-pastel-pink"><Image src={product.gambar} alt="" fill unoptimized sizes="48px" className="object-cover" /></div><div><p className="font-bold text-plum-950">{product.nama}</p><p className="mt-1 text-[10px] text-plum-800/70">{product.slug}</p></div></div></td><td data-label="Harga" className="px-3 py-3 whitespace-nowrap text-plum-950">{formatRupiah(product.harga)}</td><td data-label="Stok" className="px-3 py-3 font-medium text-plum-900">{product.stockTracked ? `${product.stockQuantity} unit` : "Stok tidak dilacak"}</td><td data-label="Status" className="px-3 py-3 text-plum-950">{product.isActive ? "Aktif" : "Nonaktif"}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex gap-2"><button type="button" onClick={() => editProduct(product)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50"><Edit3 aria-hidden="true" className="h-3.5 w-3.5" />Edit</button><button type="button" disabled={busyId === product.id} onClick={() => toggleProduct(product)} className="min-h-9 cursor-pointer rounded-full border border-plum-200 px-3 py-2 font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">{product.isActive ? "Nonaktifkan" : "Aktifkan"}</button><button type="button" disabled={busyId === product.id} onClick={() => { if (product.id) { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setProductToDelete(product); } }} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-red-300 px-3 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
       {view === "customers" ? <section id="pelanggan" aria-labelledby="customers-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
@@ -525,12 +540,15 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
               <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" />
             </label>
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter pelanggan berdasarkan role">
+          <button type="button" aria-expanded={showCustomerFilters} aria-controls="customer-role-filter" onClick={() => setShowCustomerFilters((open) => !open)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-plum-200 bg-pastel-bg px-3 text-xs font-semibold text-plum-900 hover:bg-plum-50">
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Filter pelanggan{customerFilter !== "all" ? ` · ${customerFilter === "admins" ? "Admin" : "Pengguna biasa"}` : ""}
+          </button>
+          {showCustomerFilters ? <div id="customer-role-filter" className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter pelanggan berdasarkan role">
             {(["all", "admins", "users"] as const).map((filter) => {
               const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
               return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => setCustomerFilter(filter)} className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
             })}
-          </div>
+          </div> : null}
         </div>
         {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td data-label="Nama" className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
               {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={() => { roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-plum-200 text-plum-800 hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
