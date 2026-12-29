@@ -171,40 +171,27 @@ body {
   }
 }
 
-.delivery-city-select {
-  appearance: none;
+.city-dropdown-menu {
+  scrollbar-color: #b07d9c #2b1223;
+  scrollbar-width: thin;
 }
 
-@supports (appearance: base-select) {
-  .delivery-city-select {
-    appearance: base-select;
-  }
-
-  .delivery-city-select::picker(select) {
-    appearance: base-select;
-    background: #2b1223;
-    color: #fff;
-    border: 1px solid #62244b;
-    border-radius: 12px;
-    padding: 6px;
-    box-shadow: 0 12px 30px rgb(44 24 32 / 25%);
-  }
-
-  .delivery-city-select::picker-icon {
-    display: none;
-  }
+.city-dropdown-menu::-webkit-scrollbar {
+  width: 8px;
 }
 
-.delivery-city-select option {
+.city-dropdown-menu::-webkit-scrollbar-track {
   background: #2b1223;
-  color: #fff;
-  padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 9999px;
 }
 
-.delivery-city-select option:hover,
-.delivery-city-select option:checked {
-  background: #62244b;
+.city-dropdown-menu::-webkit-scrollbar-thumb {
+  background: #b07d9c;
+  border-radius: 9999px;
+}
+
+.city-dropdown-menu::-webkit-scrollbar-thumb:hover {
+  background: #d39bbb;
 }
 
 #order-print-root {

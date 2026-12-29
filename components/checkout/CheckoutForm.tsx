@@ -13,10 +13,12 @@ import {
   RefreshCw,
   XCircle,
   ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
+import { useLanguage } from "@/components/language/LanguageProvider";
 
 const DELIVERY_CITIES = [
   "Bandung",
@@ -26,6 +28,7 @@ const DELIVERY_CITIES = [
   "Jakarta Barat",
   "Jakarta Utara",
   "Cibubur",
+  "Cimahi",
   "Depok",
   "Bogor",
   "Bekasi",
@@ -218,6 +221,159 @@ const DELIVERY_CITIES = [
   "Tidore",
 ];
 
+const DELIVERY_REGENCIES = [
+  {
+    label: "Kabupaten Bandung",
+    areas: ["Soreang", "Ciwidey", "Cileunyi", "Rancaekek", "Majalaya", "Banjaran", "Ciparay", "Katapang", "Baleendah", "Cicalengka", "Nagreg", "Pangalengan", "Pacet", "Cimaung", "Pasirjambu", "Arjasari", "Cilengkrang", "Cimenyan", "Kertasari", "Margahayu", "Margaasih", "Pameungpeuk", "Cikancung", "Ibun", "Solokan Jeruk", "Rancabali", "Dayeuhkolot"],
+  },
+  {
+    label: "Kabupaten Bandung Barat",
+    areas: ["Ngamprah", "Padalarang", "Cikalong Wetan", "Cipatat", "Cipeundeuy", "Lembang", "Parongpong", "Cisarua", "Cililin", "Cihampelas", "Rongga", "Saguling", "Sindangkerta", "Batujajar", "Gununghalu"],
+  },
+  {
+    label: "Kabupaten Bogor",
+    areas: ["Cibinong", "Cileungsi", "Gunung Putri", "Ciawi", "Parung", "Cibungbulang", "Ciampea", "Kemang", "Bojong Gede", "Rumpin", "Jasinga", "Leuwiliang", "Tajurhalang", "Sukaraja", "Babakan Madang", "Tenjo", "Jonggol", "Cariu", "Tanjungsari", "Pamijahan", "Ranca Bungur", "Megamendung", "Tamansari", "Klapanunggal", "Citeureup", "Dramaga", "Cigudeg", "Sukajaya", "Nanggung", "Cijeruk", "Ciseeng", "Gunung Sindur", "Parung Panjang", "Rancabungur", "Sukamakmur"],
+  },
+  {
+    label: "Kabupaten Bekasi",
+    areas: ["Cikarang Barat", "Cikarang Utara", "Cikarang Selatan", "Cikarang Pusat", "Cikarang Timur", "Tambun Selatan", "Tambun Utara", "Babelan", "Tarumajaya", "Kedung Waringin", "Pebayuran", "Sukakarya", "Sukawangi", "Cabangbungin", "Bojongmangu", "Serang Baru", "Setu"],
+  },
+  {
+    label: "Kabupaten Tangerang",
+    areas: ["Cikupa", "Balaraja", "Sepatan", "Sepatan Timur", "Curug", "Panongan", "Legok", "Pagedangan", "Kelapa Dua", "Cisauk", "Cisoka", "Jayanti", "Kresek", "Gunung Kaler", "Mauk", "Kemiri", "Sukadiri", "Rajeg", "Pakuhaji", "Teluknaga", "Kosambi", "Pasar Kemis", "Solear", "Sindang Jaya", "Tigaraksa"],
+  },
+  {
+    label: "Kabupaten Karawang",
+    areas: ["Karawang Barat", "Karawang Timur", "Telukjambe Barat", "Telukjambe Timur", "Rengasdengklok", "Cikampek", "Purwasari", "Klari", "Cilamaya Wetan", "Cilamaya Kulon", "Rawamerta", "Kutawaluya", "Tirtamulya", "Ciampel", "Majalaya", "Jatisari", "Kotabaru", "Pangkalan", "Tegalwaru", "Lemahabang", "Banyusari", "Pedes", "Pakisjaya", "Batujaya", "Jayakerta", "Tempuran", "Cibuaya", "Cilebar"],
+  },
+] as const;
+
+const DELIVERY_CITY_LABELS: Record<string, string> = {
+  Bandung: "Kota Bandung",
+  Cimahi: "Kota Cimahi",
+  Depok: "Kota Depok",
+  Bogor: "Kota Bogor",
+  Bekasi: "Kota Bekasi",
+  Tangerang: "Kota Tangerang",
+  "Tangerang Selatan": "Kota Tangerang Selatan",
+  "Jakarta Pusat": "Kota Administrasi Jakarta Pusat",
+  "Jakarta Timur": "Kota Administrasi Jakarta Timur",
+  "Jakarta Selatan": "Kota Administrasi Jakarta Selatan",
+  "Jakarta Barat": "Kota Administrasi Jakarta Barat",
+  "Jakarta Utara": "Kota Administrasi Jakarta Utara",
+  Cirebon: "Kota Cirebon",
+  Sukabumi: "Kota Sukabumi",
+  Tasikmalaya: "Kota Tasikmalaya",
+  Banjar: "Kota Banjar",
+  Surabaya: "Kota Surabaya",
+  Yogyakarta: "Kota Yogyakarta",
+  Semarang: "Kota Semarang",
+  Solo: "Kota Surakarta",
+  "Bandar Lampung": "Kota Bandar Lampung",
+  Serang: "Kota Serang",
+  Cilegon: "Kota Cilegon",
+  Makassar: "Kota Makassar",
+  Manado: "Kota Manado",
+  Samarinda: "Kota Samarinda",
+  Balikpapan: "Kota Balikpapan",
+  Pontianak: "Kota Pontianak",
+  Banjarmasin: "Kota Banjarmasin",
+  "Palangka Raya": "Kota Palangka Raya",
+  Jayapura: "Kota Jayapura",
+  Sorong: "Kota Sorong",
+  Ambon: "Kota Ambon",
+  Ternate: "Kota Ternate",
+  Tidore: "Kota Tidore",
+  Mataram: "Kota Mataram",
+  Kupang: "Kota Kupang",
+  Palu: "Kota Palu",
+  Kendari: "Kota Kendari",
+  Gorontalo: "Kota Gorontalo",
+  Denpasar: "Kota Denpasar",
+  Batu: "Kota Batu",
+  Malang: "Kota Malang",
+  Blitar: "Kota Blitar",
+  Pasuruan: "Kota Pasuruan",
+  Probolinggo: "Kota Probolinggo",
+  Madiun: "Kota Madiun",
+  Kediri: "Kota Kediri",
+  Salatiga: "Kota Salatiga",
+  Magelang: "Kota Magelang",
+  Tegal: "Kota Tegal",
+  Pekalongan: "Kota Pekalongan",
+  "Deli Serdang": "Kabupaten Deli Serdang",
+  "Lampung Selatan": "Kabupaten Lampung Selatan",
+  "Aceh Barat": "Kabupaten Aceh Barat",
+  "Aceh Besar": "Kabupaten Aceh Besar",
+  "Lombok Barat": "Kabupaten Lombok Barat",
+  "Lombok Tengah": "Kabupaten Lombok Tengah",
+  "Lombok Timur": "Kabupaten Lombok Timur",
+};
+
+const DELIVERY_CITY_LABELS_EN: Record<string, string> = {
+  Bandung: "Bandung City",
+  Cimahi: "Cimahi City",
+  Depok: "Depok City",
+  Bogor: "Bogor City",
+  Bekasi: "Bekasi City",
+  Tangerang: "Tangerang City",
+  "Tangerang Selatan": "South Tangerang City",
+  "Jakarta Pusat": "Central Jakarta Administrative City",
+  "Jakarta Timur": "East Jakarta Administrative City",
+  "Jakarta Selatan": "South Jakarta Administrative City",
+  "Jakarta Barat": "West Jakarta Administrative City",
+  "Jakarta Utara": "North Jakarta Administrative City",
+  Cirebon: "Cirebon City",
+  Sukabumi: "Sukabumi City",
+  Tasikmalaya: "Tasikmalaya City",
+  Banjar: "Banjar City",
+  Surabaya: "Surabaya City",
+  Yogyakarta: "Yogyakarta City",
+  Semarang: "Semarang City",
+  Solo: "Surakarta City",
+  "Bandar Lampung": "Bandar Lampung City",
+  Serang: "Serang City",
+  Cilegon: "Cilegon City",
+  Makassar: "Makassar City",
+  Manado: "Manado City",
+  Samarinda: "Samarinda City",
+  Balikpapan: "Balikpapan City",
+  Pontianak: "Pontianak City",
+  Banjarmasin: "Banjarmasin City",
+  "Palangka Raya": "Palangka Raya City",
+  Jayapura: "Jayapura City",
+  Sorong: "Sorong City",
+  Ambon: "Ambon City",
+  Ternate: "Ternate City",
+  Tidore: "Tidore City",
+  Mataram: "Mataram City",
+  Kupang: "Kupang City",
+  Palu: "Palu City",
+  Kendari: "Kendari City",
+  Gorontalo: "Gorontalo City",
+  Denpasar: "Denpasar City",
+  Batu: "Batu City",
+  Malang: "Malang City",
+  Blitar: "Blitar City",
+  Pasuruan: "Pasuruan City",
+  Probolinggo: "Probolinggo City",
+  Madiun: "Madiun City",
+  Kediri: "Kediri City",
+  Salatiga: "Salatiga City",
+  Magelang: "Magelang City",
+  Tegal: "Tegal City",
+  Pekalongan: "Pekalongan City",
+  "Deli Serdang": "Deli Serdang Regency",
+  "Lampung Selatan": "South Lampung Regency",
+  "Aceh Barat": "West Aceh Regency",
+  "Aceh Besar": "Greater Aceh Regency",
+  "Lombok Barat": "West Lombok Regency",
+  "Lombok Tengah": "Central Lombok Regency",
+  "Lombok Timur": "East Lombok Regency",
+};
+
+const MAJOR_REGENCY_LABELS: Set<string> = new Set(DELIVERY_REGENCIES.map((regency) => regency.label));
+
 declare global {
   interface Window {
     snap?: {
@@ -287,6 +443,7 @@ export function CheckoutForm() {
   const { items, totalItems, subtotal, potonganDiskon, totalHarga, voucherCode, clearCart, isLoaded } =
     useCart();
   const { showToast } = useToast();
+  const { language } = useLanguage();
 
   const [form, setForm] = useState({
     namaLengkap: "",
@@ -298,6 +455,46 @@ export function CheckoutForm() {
     metodePembayaran: "transfer_bank",
     catatanPesanan: "",
   });
+  const [cityMenuOpen, setCityMenuOpen] = useState(false);
+  const [expandedRegency, setExpandedRegency] = useState<string | null>(null);
+  const cityButtonRef = useRef<HTMLButtonElement>(null);
+  const cityMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!cityMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!cityButtonRef.current?.contains(target) && !cityMenuRef.current?.contains(target)) {
+        setCityMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setCityMenuOpen(false);
+      cityButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [cityMenuOpen]);
+
+  const cityLabel = (city: string) => language === "en"
+    ? DELIVERY_CITY_LABELS_EN[city] ?? city
+    : DELIVERY_CITY_LABELS[city] ?? city;
+  const regencyLabel = (label: string) => language === "en"
+    ? `${label.replace(/^Kabupaten /, "")} Regency`
+    : label;
+  const selectedCityLabel = cityLabel(form.kota);
+  const selectCity = (city: string) => {
+    setForm((previous) => ({ ...previous, kota: city }));
+    setCityMenuOpen(false);
+  };
+  const toggleRegency = (label: string) => {
+    setExpandedRegency((previous) => previous === label ? null : label);
+  };
 
   const [bank, setBank] = useState<"bca" | "bni" | "bri" | "permata">("bca");
   const attemptId = useRef<string | null>(null);
@@ -617,6 +814,10 @@ export function CheckoutForm() {
       showToast("Alamat pengiriman wajib diisi.", "error");
       return;
     }
+    if (!form.kota.trim()) {
+      showToast(language === "en" ? "City / Area is required." : "Kota / Area wajib dipilih.", "error");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -721,19 +922,93 @@ export function CheckoutForm() {
                     Kota / Area *
                   </label>
                   <div className="relative">
-                    <select
+                    <button
+                      ref={cityButtonRef}
                       id="delivery-city"
-                      required
-                      name="city"
-                      autoComplete="off"
-                      value={form.kota}
-                      onChange={(e) => setForm({ ...form, kota: e.target.value })}
-                      className="delivery-city-select w-full px-4 py-2.5 pr-10 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={cityMenuOpen}
+                      aria-controls="delivery-city-menu"
+                      onClick={() => setCityMenuOpen((open) => !open)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                        event.preventDefault();
+                        setCityMenuOpen(true);
+                        window.setTimeout(() => {
+                          const options = cityMenuRef.current?.querySelectorAll<HTMLElement>('[role="option"]');
+                          if (!options?.length) return;
+                          options[event.key === "ArrowUp" ? options.length - 1 : 0]?.focus();
+                        });
+                      }}
+                      className="w-full px-4 py-2.5 pr-10 text-left text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
                     >
-                      <option value="" disabled>Pilih atau klik kota/kabupaten</option>
-                      {DELIVERY_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
-                    </select>
+                      {selectedCityLabel || (language === "en" ? "Select or click city/regency" : "Pilih atau klik kota/kabupaten")}
+                    </button>
                     <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-700" />
+                    {cityMenuOpen ? (
+                      <div
+                        ref={cityMenuRef}
+                        id="delivery-city-menu"
+                        role="listbox"
+                        aria-label={language === "en" ? "City or regency options" : "Pilihan kota atau kabupaten"}
+                        className="city-dropdown-menu absolute z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-plum-600 bg-[#2b1223] p-1.5 text-xs text-white shadow-xl"
+                        onBlur={(event) => {
+                          const next = event.relatedTarget as Node | null;
+                          if (!next || (!event.currentTarget.contains(next) && !cityButtonRef.current?.contains(next))) {
+                            setCityMenuOpen(false);
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                          event.preventDefault();
+                          const options = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
+                          if (!options.length) return;
+                          const current = options.indexOf(document.activeElement as HTMLElement);
+                          const next = event.key === "Home" ? 0
+                            : event.key === "End" ? options.length - 1
+                            : event.key === "ArrowDown" ? (current + 1) % options.length
+                            : (current - 1 + options.length) % options.length;
+                          options[next]?.focus();
+                        }}
+                      >
+                        {DELIVERY_REGENCIES.map((regency) => {
+                          const expanded = expandedRegency === regency.label;
+                          return <div key={regency.label}>
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={false}
+                              aria-label={language === "en"
+                                ? `${regencyLabel(regency.label)}, ${expanded ? "close" : "open"} city or area list`
+                                : `${regency.label}, ${expanded ? "tutup" : "buka"} daftar kota atau area`}
+                              onClick={() => toggleRegency(regency.label)}
+                              className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left font-semibold hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink"
+                            >
+                              <span>{regencyLabel(regency.label)}</span>
+                              <ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
+                            </button>
+                            {expanded ? <div className="border-l border-plum-700/70 ml-3">
+                              {regency.areas.map((area) => <button
+                                key={area}
+                                type="button"
+                                role="option"
+                                aria-selected={form.kota === area}
+                                onClick={() => selectCity(area)}
+                                className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kota === area ? "bg-plum-700 font-semibold" : ""}`}
+                              >{area}</button>)}
+                            </div> : null}
+                          </div>;
+                        })}
+                        {DELIVERY_CITIES.filter((city) => !MAJOR_REGENCY_LABELS.has(city)).map((city) => <button
+                          key={city}
+                          type="button"
+                          role="option"
+                          aria-selected={form.kota === city}
+                          onClick={() => selectCity(city)}
+                          className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pastel-pink ${form.kota === city ? "bg-plum-700 font-semibold" : ""}`}
+                        >{cityLabel(city)}</button>)}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 
