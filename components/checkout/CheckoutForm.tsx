@@ -12,10 +12,211 @@ import {
   Copy,
   RefreshCw,
   XCircle,
+  ChevronDown,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
+
+const DELIVERY_CITIES = [
+  "Bandung",
+  "Jakarta Pusat",
+  "Jakarta Timur",
+  "Jakarta Selatan",
+  "Jakarta Barat",
+  "Jakarta Utara",
+  "Cibubur",
+  "Depok",
+  "Bogor",
+  "Bekasi",
+  "Tangerang",
+  "Tangerang Selatan",
+  "Surabaya",
+  "Yogyakarta",
+  "Semarang",
+  "Aceh Barat",
+  "Aceh Besar",
+  "Banda Aceh",
+  "Langsa",
+  "Lhokseumawe",
+  "Medan",
+  "Binjai",
+  "Deli Serdang",
+  "Padang",
+  "Padang Panjang",
+  "Bukittinggi",
+  "Payakumbuh",
+  "Pekanbaru",
+  "Dumai",
+  "Batam",
+  "Tanjung Pinang",
+  "Bengkulu",
+  "Jambi",
+  "Palembang",
+  "Prabumulih",
+  "Lubuklinggau",
+  "Lampung Selatan",
+  "Bandar Lampung",
+  "Metro",
+  "Serang",
+  "Cilegon",
+  "Kabupaten Bandung",
+  "Kabupaten Bandung Barat",
+  "Kabupaten Bogor",
+  "Kabupaten Bekasi",
+  "Kabupaten Tangerang",
+  "Kabupaten Karawang",
+  "Kabupaten Purwakarta",
+  "Kabupaten Subang",
+  "Kabupaten Cirebon",
+  "Cirebon",
+  "Sukabumi",
+  "Kabupaten Sukabumi",
+  "Tasikmalaya",
+  "Kabupaten Tasikmalaya",
+  "Ciamis",
+  "Banjar",
+  "Kuningan",
+  "Majalengka",
+  "Indramayu",
+  "Garut",
+  "Sumedang",
+  "Pangandaran",
+  "Purwokerto",
+  "Kabupaten Banyumas",
+  "Cilacap",
+  "Purbalingga",
+  "Brebes",
+  "Tegal",
+  "Pemalang",
+  "Pekalongan",
+  "Kabupaten Pekalongan",
+  "Batang",
+  "Kendal",
+  "Demak",
+  "Salatiga",
+  "Solo",
+  "Sukoharjo",
+  "Klaten",
+  "Boyolali",
+  "Karanganyar",
+  "Sragen",
+  "Magelang",
+  "Kabupaten Magelang",
+  "Temanggung",
+  "Wonosobo",
+  "Banjarnegara",
+  "Purworejo",
+  "Kebumen",
+  "Wonogiri",
+  "Blora",
+  "Rembang",
+  "Pati",
+  "Jepara",
+  "Kudus",
+  "Madiun",
+  "Kabupaten Madiun",
+  "Ngawi",
+  "Magetan",
+  "Ponorogo",
+  "Pacitan",
+  "Trenggalek",
+  "Tulungagung",
+  "Blitar",
+  "Kabupaten Blitar",
+  "Malang",
+  "Kabupaten Malang",
+  "Batu",
+  "Pasuruan",
+  "Kabupaten Pasuruan",
+  "Probolinggo",
+  "Kabupaten Probolinggo",
+  "Lumajang",
+  "Jember",
+  "Bondowoso",
+  "Situbondo",
+  "Banyuwangi",
+  "Sidoarjo",
+  "Gresik",
+  "Mojokerto",
+  "Kabupaten Mojokerto",
+  "Jombang",
+  "Nganjuk",
+  "Kediri",
+  "Kabupaten Kediri",
+  "Bojonegoro",
+  "Tuban",
+  "Lamongan",
+  "Bangkalan",
+  "Sampang",
+  "Pamekasan",
+  "Sumenep",
+  "Denpasar",
+  "Badung",
+  "Gianyar",
+  "Tabanan",
+  "Buleleng",
+  "Jembrana",
+  "Karangasem",
+  "Bangli",
+  "Klungkung",
+  "Mataram",
+  "Lombok Barat",
+  "Lombok Tengah",
+  "Lombok Timur",
+  "Bima",
+  "Kupang",
+  "Ende",
+  "Maumere",
+  "Makassar",
+  "Maros",
+  "Gowa",
+  "Parepare",
+  "Palopo",
+  "Bulukumba",
+  "Takalar",
+  "Jeneponto",
+  "Barru",
+  "Pangkajene",
+  "Palu",
+  "Manado",
+  "Bitung",
+  "Tomohon",
+  "Minahasa",
+  "Gorontalo",
+  "Kendari",
+  "Baubau",
+  "Kolaka",
+  "Samarinda",
+  "Balikpapan",
+  "Bontang",
+  "Kutai Kartanegara",
+  "Kutai Timur",
+  "Kutai Barat",
+  "Berau",
+  "Tarakan",
+  "Nunukan",
+  "Pontianak",
+  "Sintang",
+  "Singkawang",
+  "Ketapang",
+  "Sambas",
+  "Banjarmasin",
+  "Banjarbaru",
+  "Martapura",
+  "Palangka Raya",
+  "Sampit",
+  "Pangkalan Bun",
+  "Jayapura",
+  "Sentani",
+  "Sorong",
+  "Manokwari",
+  "Timika",
+  "Nabire",
+  "Ambon",
+  "Ternate",
+  "Tidore",
+];
 
 declare global {
   interface Window {
@@ -92,7 +293,7 @@ export function CheckoutForm() {
     nomorWhatsapp: "",
     email: "",
     alamatLengkap: "",
-    kota: "Bandung",
+    kota: "",
     kodePos: "",
     metodePembayaran: "transfer_bank",
     catatanPesanan: "",
@@ -447,10 +648,11 @@ export function CheckoutForm() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-plum-900 mb-1">
+                <label htmlFor="full-name" className="block text-xs font-bold text-plum-900 mb-1">
                   Nama Lengkap *
                 </label>
                 <input
+                  id="full-name"
                   type="text"
                   required
                   placeholder="Masukkan nama lengkap"
@@ -461,10 +663,11 @@ export function CheckoutForm() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-plum-900 mb-1">
+                <label htmlFor="phone-number" className="block text-xs font-bold text-plum-900 mb-1">
                   Nomor HP / WhatsApp *
                 </label>
                 <input
+                  id="phone-number"
                   type="tel"
                   required
                   placeholder="0812-xxxx-xxxx"
@@ -475,10 +678,11 @@ export function CheckoutForm() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-plum-900 mb-1">
+                <label htmlFor="email" className="block text-xs font-bold text-plum-900 mb-1">
                   Email (opsional)
                 </label>
                 <input
+                  id="email"
                   type="email"
                   placeholder="contoh@email.com"
                   value={form.email}
@@ -497,10 +701,11 @@ export function CheckoutForm() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-plum-900 mb-1">
+                <label htmlFor="delivery-address" className="block text-xs font-bold text-plum-900 mb-1">
                   Alamat Lengkap *
                 </label>
                 <textarea
+                  id="delivery-address"
                   rows={2}
                   required
                   placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..."
@@ -512,45 +717,32 @@ export function CheckoutForm() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-plum-900 mb-1">
+                  <label htmlFor="delivery-city" className="block text-xs font-bold text-plum-900 mb-1">
                     Kota / Area *
                   </label>
-                  <input
-                    type="text"
-                    required
-                    list="delivery-city-options"
-                    autoComplete="address-level2"
-                    placeholder="Pilih atau ketik kota/kabupaten"
-                    value={form.kota}
-                    onChange={(e) => setForm({ ...form, kota: e.target.value })}
-                    className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
-                  />
-                  <datalist id="delivery-city-options">
-                    {[
-                      "Bandung",
-                      "Jakarta Pusat",
-                      "Jakarta Timur",
-                      "Jakarta Selatan",
-                      "Jakarta Barat",
-                      "Jakarta Utara",
-                      "Cibubur",
-                      "Depok",
-                      "Bogor",
-                      "Bekasi",
-                      "Tangerang",
-                      "Tangerang Selatan",
-                      "Surabaya",
-                      "Yogyakarta",
-                      "Semarang",
-                    ].map((city) => <option key={city} value={city} />)}
-                  </datalist>
+                  <div className="relative">
+                    <select
+                      id="delivery-city"
+                      required
+                      name="city"
+                      autoComplete="off"
+                      value={form.kota}
+                      onChange={(e) => setForm({ ...form, kota: e.target.value })}
+                      className="delivery-city-select w-full px-4 py-2.5 pr-10 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                    >
+                      <option value="" disabled>Pilih atau klik kota/kabupaten</option>
+                      {DELIVERY_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+                    </select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-700" />
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-plum-900 mb-1">
+                  <label htmlFor="postal-code" className="block text-xs font-bold text-plum-900 mb-1">
                     Kode Pos
                   </label>
                   <input
+                    id="postal-code"
                     type="text"
                     inputMode="numeric"
                     autoComplete="postal-code"
@@ -626,16 +818,18 @@ export function CheckoutForm() {
             {form.metodePembayaran === "transfer_bank" && (
               <fieldset className="pt-1">
                 <legend className="mb-2 text-xs font-bold text-plum-900">Pilih bank virtual account</legend>
-                <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2">
                   {([
-                    { id: "bca", name: "BCA", detail: "Bank Central Asia" },
-                    { id: "bni", name: "BNI", detail: "Bank Negara Indonesia" },
-                    { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia" },
-                    { id: "permata", name: "Permata", detail: "PermataBank" },
+                    { id: "bca", name: "BCA", detail: "Bank Central Asia", logo: "/banks/bca.png", fit: "cover" },
+                    { id: "bni", name: "BNI", detail: "Bank Negara Indonesia", logo: "/banks/bni.png", fit: "cover" },
+                    { id: "bri", name: "BRI", detail: "Bank Rakyat Indonesia", logo: "/banks/bri.png", fit: "cover" },
+                    { id: "permata", name: "Permata", detail: "PermataBank", logo: "/banks/permata.png", fit: "contain" },
                   ] as const).map((option) => (
                     <label key={option.id} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-3 transition-colors ${bank === option.id ? "border-plum-600 bg-pastel-pink" : "border-plum-200 bg-white hover:border-plum-400"}`}>
                       <input type="radio" name="virtualAccountBank" value={option.id} checked={bank === option.id} onChange={() => setBank(option.id)} className="accent-plum-700" />
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-pastel-bg text-[10px] font-extrabold tracking-tight text-plum-800">{option.name === "Permata" ? "P" : option.name}</span>
+                      <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded-lg bg-pastel-bg">
+                        <Image src={option.logo} alt={`Logo ${option.name}`} fill sizes="64px" className={option.fit === "contain" ? "object-contain" : "object-cover"} />
+                      </span>
                       <span className="min-w-0"><span className="block text-xs font-bold text-plum-950">{option.name}</span><span className="mt-0.5 block text-[9px] leading-tight text-plum-800/70">{option.detail}</span></span>
                     </label>
                   ))}

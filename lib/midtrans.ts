@@ -29,7 +29,6 @@ export function parseMidtransExpiryTime(value?: string | null): string | null {
 export const MIDTRANS_ENABLED_PAYMENTS: Record<string, string[]> = {
   transfer_bank: ["bca_va", "bni_va", "bri_va", "permata_va", "echannel", "other_va"],
   qris: ["gopay", "other_qris"],
-  kartu_kredit: ["credit_card"],
 };
 
 export function getMidtransConfig() {

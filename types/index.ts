@@ -54,6 +54,6 @@ export interface OrderForm {
   kodePos: string;
   tanggalPengiriman: string;
   waktuPengiriman: string;
-  metodePembayaran: "transfer_bank" | "qris" | "cod" | "kartu_kredit";
+  metodePembayaran: "transfer_bank" | "qris";
   catatanPesanan: string;
 }

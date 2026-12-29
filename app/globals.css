@@ -171,6 +171,42 @@ body {
   }
 }
 
+.delivery-city-select {
+  appearance: none;
+}
+
+@supports (appearance: base-select) {
+  .delivery-city-select {
+    appearance: base-select;
+  }
+
+  .delivery-city-select::picker(select) {
+    appearance: base-select;
+    background: #2b1223;
+    color: #fff;
+    border: 1px solid #62244b;
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 12px 30px rgb(44 24 32 / 25%);
+  }
+
+  .delivery-city-select::picker-icon {
+    display: none;
+  }
+}
+
+.delivery-city-select option {
+  background: #2b1223;
+  color: #fff;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.delivery-city-select option:hover,
+.delivery-city-select option:checked {
+  background: #62244b;
+}
+
 #order-print-root {
   display: none;
 }

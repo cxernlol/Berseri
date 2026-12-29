@@ -32,8 +32,7 @@ export async function POST(request: Request) {
   if (!order) return fail("Pesanan tidak ditemukan.", 404);
   if (order.payment_status !== "unpaid") return fail("Pesanan sudah diproses pembayarannya.", 400);
   if (!order.payment_expires_at || new Date(order.payment_expires_at).getTime() <= Date.now()) return fail("Batas pembayaran telah berakhir.", 400);
-  if (order.payment_method === "cod") return fail("Metode COD tidak menggunakan pembayaran online.", 400);
-
+  if (order.payment_method !== "transfer_bank" && order.payment_method !== "qris") return fail("Metode pembayaran tidak menggunakan pembayaran online.", 400);
   const customer = { full_name: order.customer_name_snapshot, phone: order.customer_phone_snapshot, email: order.customer_email_snapshot };
   const enabledPayments = MIDTRANS_ENABLED_PAYMENTS[order.payment_method];
   const origin = "https://www.kembangberseri.my.id";

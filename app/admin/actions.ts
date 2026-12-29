@@ -241,7 +241,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Adm
 export async function updatePaymentStatus(id: string, status: "unpaid" | "paid"): Promise<AdminActionResult> {
   try {
     const db = await getAdminDb();
-    const { error } = await db.from("orders").update({ payment_status: status, updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await db.rpc("admin_update_payment_status", { p_order_id: id, p_status: status });
     if (error) return { success: false, message: "Status pembayaran gagal diperbarui." };
     if (status === "paid") await sendOrderInvoice(id);
     revalidatePath("/admin");
