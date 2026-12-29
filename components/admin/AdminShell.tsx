@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Boxes, Flower2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
+import { LanguageSwitcher } from "@/components/language/LanguageSwitcher";
 
 export function AdminShell({ email, sidebarContent, children }: { email: string; sidebarContent?: React.ReactNode; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -41,7 +42,7 @@ export function AdminShell({ email, sidebarContent, children }: { email: string;
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-8 lg:px-10">
           <header className="mb-6 flex flex-col gap-4 border-b border-plum-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
             <div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard toko</h1><p className="mt-1 text-sm text-plum-800/75">Kelola pesanan, katalog, stok, dan pelanggan.</p></div>
-            <div className="flex items-center gap-3 lg:hidden"><span className="hidden max-w-52 truncate rounded-full border border-plum-100 bg-white px-4 py-2 text-xs font-medium text-plum-800/65 sm:inline-block">{email}</span><DashboardSignOut /></div>
+            <div className="flex items-center gap-3"><LanguageSwitcher /><span className="hidden max-w-52 truncate rounded-full border border-plum-100 bg-white px-4 py-2 text-xs font-medium text-plum-800/65 sm:inline-block">{email}</span><div className="lg:hidden"><DashboardSignOut /></div></div>
           </header>
           <AdminNavigation mobile />
           {children}
