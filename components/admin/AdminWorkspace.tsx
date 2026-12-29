@@ -134,7 +134,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
   const [deleteHoldProgress, setDeleteHoldProgress] = useState(0);
   const [customerToChangeRole, setCustomerToChangeRole] = useState<AdminCustomer | null>(null);
-  const [selectedRole, setSelectedRole] = useState<"user" | "admin">("user");
+  const [selectedRole, setSelectedRole] = useState<"user" | "admin" | "primary">("user");
   const [roleHoldProgress, setRoleHoldProgress] = useState(0);
   const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
   const deleteHoldInterval = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -307,7 +307,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
   async function confirmCustomerAdminRoleChange(customer: AdminCustomer) {
     setBusyId(customer.id);
-    const result = await setCustomerAdminRole(customer.id, customer.isPrimaryAdmin || selectedRole === "admin");
+    const result = await setCustomerAdminRole(customer.id, selectedRole === "admin");
     setBusyId(null);
     closeCustomerRoleDialog();
     showToast(result.message, result.success ? "success" : "error");
@@ -324,7 +324,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   function startCustomerRoleHold(customer: AdminCustomer) {
-    if (busyId === customer.id || roleHoldInterval.current || roleHoldCompleted.current || (!customer.isPrimaryAdmin && (selectedRole === "admin") === customer.isAdmin)) return;
+    if (busyId === customer.id || roleHoldInterval.current || roleHoldCompleted.current || (customer.isPrimaryAdmin ? selectedRole === "primary" : (selectedRole === "admin") === customer.isAdmin)) return;
     roleHoldStartedAt.current = Date.now();
     roleHoldInterval.current = setInterval(() => {
       const progress = Math.min(1, (Date.now() - roleHoldStartedAt.current) / 2400);
@@ -397,7 +397,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     return matchesSearch && matchesRole;
   });
   const isPromotingRoleChange = selectedRole === "admin" && !customerToChangeRole?.isAdmin;
-  const roleChanged = Boolean(customerToChangeRole && (customerToChangeRole.isPrimaryAdmin || (selectedRole === "admin") !== customerToChangeRole.isAdmin));
+  const roleChanged = Boolean(customerToChangeRole && (customerToChangeRole.isPrimaryAdmin ? selectedRole !== "primary" : (selectedRole === "admin") !== customerToChangeRole.isAdmin));
   const productImagePreview = (() => {
     if (!productDraft?.gambar) return null;
     try {
@@ -528,7 +528,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           </div>
         </div>
         {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td className="px-3 py-3 text-plum-900">{customer.phone}</td><td className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td className="px-3 py-3"><div className="flex items-center gap-2">
-              {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={() => { roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-plum-200 text-plum-800 hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
+              {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={() => { roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-plum-200 text-plum-800 hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
               {!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={() => { setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-red-300 text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
             </div></td></tr>)}</tbody></table></div>}
       </section> : null}
@@ -537,10 +537,11 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         <section role="alertdialog" aria-modal="true" aria-labelledby="change-customer-role-title" aria-describedby="change-customer-role-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
           <h2 id="change-customer-role-title" className="text-center text-lg font-bold text-plum-950">Edit pengguna</h2>
           <p className="mt-3 text-center text-sm font-semibold text-plum-900">{customerToChangeRole.name}</p>
-          <p id="change-customer-role-description" className="mt-2 text-center text-xs leading-5 text-plum-800">{customerToChangeRole.isPrimaryAdmin ? "Menurunkan admin utama akan mencabut hak mengelola role admin lain." : "Pilih role pengguna, lalu tekan dan tahan tombol simpan."}</p>
+          <p id="change-customer-role-description" className="mt-2 text-center text-xs leading-5 text-plum-800">{customerToChangeRole.isPrimaryAdmin ? "Memilih Admin atau User akan mencabut hak mengelola role admin lain." : "Pilih role pengguna, lalu tekan dan tahan tombol simpan."}</p>
           <label className="mt-4 block text-xs font-semibold text-plum-900">Role
-            <select value={selectedRole} onChange={(event) => { stopCustomerRoleHold(); setSelectedRole(event.target.value as "user" | "admin"); }} disabled={busyId === customerToChangeRole.id || customerToChangeRole.isPrimaryAdmin} className="mt-1.5 block min-h-11 w-full rounded-xl border border-plum-200 bg-white px-3 text-sm text-plum-900">
-              {!customerToChangeRole.isPrimaryAdmin ? <option value="user">User</option> : null}
+            <select value={selectedRole} onChange={(event) => { stopCustomerRoleHold(); setSelectedRole(event.target.value as "user" | "admin" | "primary"); }} disabled={busyId === customerToChangeRole.id} className="mt-1.5 block min-h-11 w-full rounded-xl border border-plum-200 bg-white px-3 text-sm text-plum-900">
+              {customerToChangeRole.isPrimaryAdmin ? <option value="primary">Admin utama</option> : null}
+              <option value="user">User</option>
               <option value="admin">Admin</option>
             </select>
           </label>
