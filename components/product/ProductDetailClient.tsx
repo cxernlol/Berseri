@@ -15,7 +15,7 @@ import {
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
 import { canOptimizeProductImage } from "@/lib/products/product-image";
-import { useCart } from "@/context/CartContext";
+import { useAddToCart } from "@/context/CartContext";
 import { useToast } from "@/components/ui/Toast";
 
 interface ProductDetailClientProps {
@@ -23,7 +23,7 @@ interface ProductDetailClientProps {
 }
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
-  const { addToCart } = useCart();
+  const addToCart = useAddToCart();
   const { showToast } = useToast();
 
   const [quantity, setQuantity] = useState(1);
@@ -168,11 +168,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                 <button
                   key={tab}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setActiveTab(tab)}
-                  className={`flex-1 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all ${
+                  className={`flex-1 py-3 text-xs sm:text-sm font-bold transition-colors ${
                     isSelected
-                      ? "border-plum-700 text-plum-900 bg-white"
-                      : "border-transparent text-plum-800/60 hover:text-plum-900"
+                      ? "text-plum-900 bg-plum-100/60"
+                      : "text-plum-800/60 hover:text-plum-900"
                   }`}
                 >
                   {labels[tab]}

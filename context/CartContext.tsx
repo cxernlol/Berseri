@@ -141,6 +141,7 @@ interface CartContextType {
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+const AddToCartContext = createContext<CartContextType["addToCart"] | undefined>(undefined);
 
 const STORAGE_KEY = "kembang_berseri_cart";
 
@@ -264,9 +265,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeVoucher,
       }}
     >
-      {children}
+      <AddToCartContext.Provider value={addToCart}>{children}</AddToCartContext.Provider>
     </CartContext.Provider>
   );
+}
+
+export function useAddToCart() {
+  const addToCart = useContext(AddToCartContext);
+  if (!addToCart) throw new Error("useAddToCart must be used within CartProvider");
+  return addToCart;
 }
 
 export function useCart(): CartContextType {

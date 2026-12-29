@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  // Anonymous requests have no Supabase session to refresh.
+  if (!request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(?:\.\d+)?$/.test(name))) return response;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SANDBOX_SUPABASE_URL!,

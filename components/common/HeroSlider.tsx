@@ -95,6 +95,7 @@ export function HeroSlider({
               alt={slide.alt}
               fill
               preload={index === 0}
+              fetchPriority={index === 0 ? "high" : "low"}
               loading={index === 0 ? undefined : "eager"}
               onLoad={() => setLoadedSlides((previous) => previous.has(index) ? previous : new Set(previous).add(index))}
               sizes="100vw"

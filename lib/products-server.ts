@@ -57,7 +57,7 @@ export async function getAllProducts(): Promise<Product[]> {
   );
   const { data, error } = await supabase
     .from("products")
-    .select("*")
+    .select("id, slug, name, categories, price, original_price, rating, review_count, label, image_url, description, flower_meaning, package_contents, customization_options, reviews, stock_quantity, stock_tracked")
     .eq("is_active", true)
     .order("created_at", { ascending: true });
 

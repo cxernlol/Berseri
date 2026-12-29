@@ -127,10 +127,11 @@ export function Navbar({ transparent }: NavbarProps) {
                 <Link
                   key={link.name}
                   href={link.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative text-xs uppercase tracking-[0.18em] transition-all duration-200 py-1",
                     active
-                      ? "font-bold border-b border-current"
+                      ? "font-bold"
                       : "font-light hover:opacity-80 opacity-90"
                   )}
                 >
@@ -249,7 +250,7 @@ export function Navbar({ transparent }: NavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
-                    active ? "font-bold text-white underline underline-offset-4" : "font-light opacity-80"
+                    active ? "font-bold text-white" : "font-light opacity-80"
                   )}
                 >
                   {link.name}
