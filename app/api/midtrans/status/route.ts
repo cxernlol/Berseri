@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader } from "@/lib/midtrans";
+import { sendOrderInvoice } from "@/lib/invoice-email";
 
 export async function GET(request: Request) {
   const { serverKey, coreApiUrl } = getMidtransConfig();
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
   if (!order) return NextResponse.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
 
   if (order.payment_status === "paid") {
+    await sendOrderInvoice(order.id);
     return NextResponse.json({ paid: true, transactionStatus: "settlement" });
   }
   if (order.payment_status === "failed") {
@@ -41,6 +43,7 @@ export async function GET(request: Request) {
     const { error: updateError } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "paid" });
     if (updateError) return NextResponse.json({ error: "Gagal memperbarui status pembayaran." }, { status: 503 });
     revalidateTag("store-products", { expire: 0 });
+    await sendOrderInvoice(order.id);
   } else if (["deny", "cancel", "expire", "failure"].includes(data?.transaction_status ?? "")) {
     const { error: updateError } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "failed" });
     if (updateError) return NextResponse.json({ error: "Gagal memperbarui status pembayaran." }, { status: 503 });
