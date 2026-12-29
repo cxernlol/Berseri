@@ -120,17 +120,32 @@ Gunakan pesanan sandbox untuk memeriksa invoice. Penerimaan oleh Resend tercatat
 
 ### Supabase Auth
 
-For password recovery, set **Authentication → Email Templates → Reset Password** to the contents of [recovery.html](supabase/templates/recovery.html). The template uses the Site URL and a single-use token hash verified by the application. Set the Site URL to `https://kembangberseri.my.id` and request a new email after saving. The old email links keep their original format.
+Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, dan `SANDBOX_SUPABASE_SECRET_KEY` ke `.env.local`. Aktifkan login email dan password di Supabase Auth.
 
-Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, allow `http://localhost:3000/auth/callback`, `https://kembangberseri.vercel.app/auth/callback`, `https://kembangberseri.my.id/auth/callback`, and `https://www.kembangberseri.my.id/auth/callback` for Google sign-in. For password recovery, also allow `http://localhost:3000/auth/reset-password/callback`, `https://kembangberseri.my.id/auth/reset-password/callback`, and `https://www.kembangberseri.my.id/auth/reset-password/callback`. The dedicated recovery callback avoids query-string allowlist mismatches and returns to `/reset-password`. Configure Resend as Supabase's custom SMTP provider to deliver auth emails and check its sender domain verification before testing password recovery.
+Di **Authentication → URL Configuration**, set Site URL ke `https://kembangberseri.my.id`. Tambahkan URL berikut ke Redirect URLs untuk login Google.
 
-Apply [`supabase/migrations/20261201000000_user_logins.sql`](supabase/migrations/20261201000000_user_logins.sql) in the Supabase SQL Editor to create the RLS-protected login history table. It records the user ID, sign-in provider, and timestamp for successful email and Google sign-ins.
+- `http://localhost:3000/auth/callback`
+- `https://kembangberseri.vercel.app/auth/callback`
+- `https://kembangberseri.my.id/auth/callback`
+- `https://www.kembangberseri.my.id/auth/callback`
 
-Create admin accounts directly in Supabase Auth; admins do not need to register themselves. After confirming the account email, add that email to `admin_users` to grant access to `/admin`. Other signed-in users land on `/dashboard`. Never commit `.env.local`, passwords, or the Supabase secret key.
+Untuk reset password, izinkan juga URL berikut.
 
-For a sandbox admin login example, create `admin@kembangberseri.com` under **Supabase Dashboard → Authentication → Users → Add user**, set its password there, and confirm the email. Then add the same email to `public.admin_users` in the SQL Editor. Sign in through `/masuk`; this account will open `/admin`. Set the password privately in Supabase rather than storing it in this repository.
+- `http://localhost:3000/auth/reset-password/callback`
+- `https://kembangberseri.my.id/auth/reset-password/callback`
+- `https://www.kembangberseri.my.id/auth/reset-password/callback`
 
-To enable Supabase-backed products, stock, orders, and customers, run [`supabase/migrations/20261201120000_store_sync.sql`](supabase/migrations/20261201120000_store_sync.sql) in the Supabase SQL Editor. It seeds the current catalog. Existing stock quantities are unknown, so stock tracking starts disabled for seeded products; enter a real count and enable tracking in `/admin` before relying on stock enforcement. New products start with stock tracking enabled.
+Callback khusus reset password memverifikasi token sekali pakai sebelum mengarahkan pengguna ke `/reset-password`. Di **Authentication → Email Templates → Reset Password**, salin isi [recovery.html](supabase/templates/recovery.html). Untuk email pendaftaran, gunakan [confirmation.html](supabase/templates/confirmation.html) di **Confirm signup**. Setelah menyimpan template, minta email baru karena tautan lama tetap memakai format sebelumnya.
+
+Jika menggunakan Resend untuk email Auth, atur custom SMTP di Supabase dan pastikan domain pengirim sudah terverifikasi.
+
+### Data dan akses admin
+
+Jalankan [migrasi riwayat login](supabase/migrations/20261201000000_user_logins.sql) di Supabase SQL Editor. Tabel ini mencatat ID pengguna, metode login, dan waktu login dengan perlindungan RLS.
+
+Untuk memberi akses admin, buat atau pilih akun di **Authentication → Users**, pastikan emailnya terverifikasi, lalu tambahkan email tersebut ke `public.admin_users`. Admin diarahkan ke `/admin` setelah login, sedangkan pengguna biasa masuk ke `/dashboard`. Simpan password secara privat dan jangan commit `.env.local` atau secret key Supabase.
+
+Untuk mengaktifkan data produk, stok, pesanan, dan pelanggan, jalankan [migrasi store sync](supabase/migrations/20261201120000_store_sync.sql). Produk bawaan akan ditambahkan ke katalog. Pelacakan stok produk bawaan awalnya nonaktif karena jumlah aktual belum diketahui. Isi stok dan aktifkan pelacakannya di `/admin` sebelum membatasi pembelian berdasarkan stok. Produk baru memakai pelacakan stok secara default.
 
 ---
 
