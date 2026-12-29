@@ -6,7 +6,7 @@ Make Supabase the source of truth for the product catalog, customer records, and
 
 ## Current behavior
 
-- Product data is hard-coded in `data/products.ts` and read by the home page, catalog, and product detail routes.
+- The original catalog was hard-coded in `data/products.ts`; the store sync migration seeds it into Supabase.
 - Checkout currently creates a random `KB-xxxxxx` reference in the browser and does not save an order.
 - The direct WhatsApp checkout sends a message without creating an order.
 - Checkout collects customer contact, address, delivery schedule, payment method, and notes.

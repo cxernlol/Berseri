@@ -68,18 +68,3 @@ export async function getAllProducts(): Promise<Product[]> {
 
   return (data as ProductRow[]).map(toProduct);
 }
-
-export async function getProductBySlug(slug: string): Promise<Product | null> {
-  return (await getAllProducts()).find((product) => product.slug === slug) ?? null;
-}
-
-export async function getFeaturedProducts(): Promise<Product[]> {
-  const featuredSlugs = new Set([
-    "bouquet-mawar-rossa-romantis",
-    "handbouquet-wisuda-pink-dreamy",
-    "buket-tulip-pastel-dreamy",
-    "handbouquet-wisuda-classic-white",
-    "handbouquet-premium-rose-gold",
-  ]);
-  return (await getAllProducts()).filter((product) => featuredSlugs.has(product.slug));
-}

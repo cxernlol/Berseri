@@ -1,14 +1,6 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Star,
-  Sparkles,
-  Heart,
-  ShieldCheck,
-  Users,
-  ArrowRight,
-} from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
 
@@ -59,16 +51,7 @@ export default function AboutPage() {
               dan kebahagiaan.
             </p>
 
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-plum-100 shadow-2xs">
-              <div className="flex text-amber-500">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-amber-400 stroke-amber-500" />
-                ))}
-              </div>
-              <span className="text-xs font-bold text-plum-900">
-                4.8 / 5 dari 500+ ulasan pelanggan
-              </span>
-            </div>
+
           </div>
         </section>
 
@@ -158,19 +141,13 @@ export default function AboutPage() {
         {/* Keunggulan Kami (Mengapa Memilih Kami?) */}
         <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-xl mx-auto mb-12 space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-plum-600">
-              Keunggulan Kami
-            </span>
             <h2 className="text-3xl font-extrabold text-plum-900">
               Mengapa Memilih Kami?
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="p-6 rounded-2xl bg-white border border-plum-100 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-pastel-pink text-plum-700 flex items-center justify-center">
-                <Sparkles className="w-6 h-6" />
-              </div>
+            <div className="space-y-2">
               <h4 className="text-sm font-bold text-plum-900">
                 Bahan Segar Berkualitas
               </h4>
@@ -179,10 +156,7 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-white border border-plum-100 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-pastel-pink text-plum-700 flex items-center justify-center">
-                <Heart className="w-6 h-6" />
-              </div>
+            <div className="space-y-2">
               <h4 className="text-sm font-bold text-plum-900">
                 Dirangkai dengan Cinta
               </h4>
@@ -191,10 +165,7 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-white border border-plum-100 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-pastel-pink text-plum-700 flex items-center justify-center">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
+            <div className="space-y-2">
               <h4 className="text-sm font-bold text-plum-900">
                 Garansi Kepuasan
               </h4>
@@ -203,10 +174,7 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <div className="p-6 rounded-2xl bg-white border border-plum-100 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-pastel-pink text-plum-700 flex items-center justify-center">
-                <Users className="w-6 h-6" />
-              </div>
+            <div className="space-y-2">
               <h4 className="text-sm font-bold text-plum-900">
                 Komunitas yang Hangat
               </h4>
@@ -240,7 +208,7 @@ export default function AboutPage() {
                     alt={`Galeri Karya ${idx + 1}`}
                     fill
                     sizes="(max-width: 768px) 50vw, 20vw"
-                    className="object-cover group-hover:scale-110 transition-transform duration-200"
+                    className="object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-200"
                   />
                 </div>
               ))}
@@ -258,7 +226,7 @@ export default function AboutPage() {
               Temukan buket yang tepat untuk momen istimewa dan orang tersayang.
             </p>
             <Link href="/katalog" className="inline-flex items-center gap-2 rounded-full bg-plum-600 px-8 py-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-plum-700">
-              Jelajahi katalog <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              Jelajahi katalog
             </Link>
           </div>
         </section>

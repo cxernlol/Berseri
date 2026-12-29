@@ -1,6 +1,18 @@
 export const productImageBucket = "product-images";
 export const maxProductImageSize = 5 * 1024 * 1024;
 
+export function canOptimizeProductImage(src: string) {
+  try {
+    const url = new URL(src);
+    return url.protocol === "https:" && !url.username && !url.password && !url.port && (
+      url.hostname === "images.unsplash.com" ||
+      (url.hostname.split(".").length === 3 && url.hostname.endsWith(".supabase.co") && url.pathname.startsWith(`/storage/v1/object/public/${productImageBucket}/`))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getProductImagePath(imageUrl: string): string | null {
   const projectUrl = process.env.NEXT_PUBLIC_SANDBOX_SUPABASE_URL;
   if (!projectUrl) return null;

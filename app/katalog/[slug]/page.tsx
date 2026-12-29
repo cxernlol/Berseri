@@ -6,15 +6,8 @@ import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
 import { getAllProducts } from "@/lib/products-server";
-import { PRODUCTS } from "@/data/products";
 import { ProductDetailClient } from "@/components/product/ProductDetailClient";
 import { ProductCard } from "@/components/product/ProductCard";
-
-export async function generateStaticParams() {
-  return PRODUCTS.map((p) => ({
-    slug: p.slug,
-  }));
-}
 
 export async function generateMetadata({
   params,

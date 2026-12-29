@@ -6,10 +6,9 @@ import Image from "next/image";
 import { Star, ShoppingCart, Heart } from "lucide-react";
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
+import { canOptimizeProductImage } from "@/lib/products/product-image";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/components/ui/Toast";
-import { TiltCard } from "@/components/reactbits/TiltCard";
-import { motion } from "motion/react";
 
 interface ProductCardProps {
   product: Product;
@@ -19,7 +18,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const { addToCart } = useCart();
   const { showToast } = useToast();
   const [isLiked, setIsLiked] = useState(false);
-  const [btnBounced, setBtnBounced] = useState(false);
   const soldOut = product.stockTracked && (product.stockQuantity ?? 0) < 1;
   const lowStock = product.stockTracked && (product.stockQuantity ?? 0) > 0 && (product.stockQuantity ?? 0) < 10;
 
@@ -34,8 +32,6 @@ export function ProductCard({ product }: ProductCardProps) {
       showToast("Stok produk tidak mencukupi.", "error");
       return;
     }
-    setBtnBounced(true);
-    setTimeout(() => setBtnBounced(false), 400);
     showToast(`"${product.nama}" ditambahkan ke keranjang!`, "success");
   };
 
@@ -52,18 +48,20 @@ export function ProductCard({ product }: ProductCardProps) {
   };
 
   return (
-    <TiltCard maxTilt={6} className="h-full">
-      <div className="group flex flex-col h-full bg-white border border-plum-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:border-plum-300 transition-all duration-200">
-        <Link href={`/katalog/${product.slug}`} className="flex flex-col h-full">
+      <article className="group relative flex flex-col h-full bg-white border border-plum-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-lg hover:border-plum-300 transition-colors duration-200">
+        <Link href={`/katalog/${product.slug}`} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-plum-600">
+          <span className="sr-only">Lihat detail {product.nama}</span>
+        </Link>
+        <div className="flex flex-1 flex-col">
           {/* Gambar buket */}
           <div className="relative aspect-4/3 w-full overflow-hidden bg-pastel-pink/40">
             <Image
               src={product.gambar}
               alt={product.nama}
               fill
-              unoptimized
+              unoptimized={!canOptimizeProductImage(product.gambar)}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              className="object-cover group-hover:scale-108 transition-transform duration-200 ease-out"
+              className="object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-200 ease-out"
             />
 
             {/* Badge Label */}
@@ -79,8 +77,9 @@ export function ProductCard({ product }: ProductCardProps) {
             <button
               type="button"
               onClick={handleToggleLike}
-              className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform active:scale-80"
+              className="absolute top-3 right-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform ui-press"
               aria-label="Simpan ke wishlist"
+              aria-pressed={isLiked}
             >
               <Heart
                 className={`w-4 h-4 transition-colors ${
@@ -92,7 +91,7 @@ export function ProductCard({ product }: ProductCardProps) {
             </button>
 
             {/* Kategori tag overlay */}
-            <div className="absolute bottom-3 left-3 z-10 flex flex-wrap gap-1">
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-wrap gap-1">
               {product.kategori.slice(0, 2).map((kat) => (
                 <span
                   key={kat}
@@ -107,7 +106,7 @@ export function ProductCard({ product }: ProductCardProps) {
           {/* Info Konten */}
           <div className="p-4 sm:p-5 flex flex-col flex-grow justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-plum-900 line-clamp-1 group-hover:text-plum-600 transition-colors">
+              <h3 className="text-base font-bold text-plum-900 line-clamp-2 group-hover:text-plum-600 transition-colors">
                 {product.nama}
               </h3>
 
@@ -140,22 +139,19 @@ export function ProductCard({ product }: ProductCardProps) {
                 )}
               </div>
 
-              <motion.button
+              <button
                 type="button"
                 onClick={handleAddToCart}
                 disabled={Boolean(soldOut)}
-                animate={btnBounced ? { scale: [0, 1.08, 1] } : {}}
-                transition={{ duration: 0.16 }}
-                className="p-2.5 rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-all duration-200 active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800"
+                className="relative z-20 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-colors duration-200 ui-press shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800"
                 aria-label={`Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"
               >
                 <ShoppingCart className="w-4 h-4" />
-              </motion.button>
+              </button>
             </div>
           </div>
-        </Link>
-      </div>
-    </TiltCard>
+        </div>
+      </article>
   );
 }

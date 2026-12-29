@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language/LanguageProvider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { LinkPendingIndicator } from "@/components/common/LinkPendingIndicator";
 
 interface NavbarProps {
   transparent?: boolean;
@@ -33,7 +34,8 @@ export function Navbar({ transparent }: NavbarProps) {
     const handleScroll = () => {
       setScrolled(window.scrollY > 40);
     };
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -71,13 +73,12 @@ export function Navbar({ transparent }: NavbarProps) {
       const path = user.user_metadata?.avatar_path;
       if (typeof path === "string") {
         const { data } = await supabase.storage.from("avatars").createSignedUrl(path, 3600);
-        if (active) setAvatarUrl(data?.signedUrl ?? null);
+        if (active && currentUser === user) setAvatarUrl(data?.signedUrl ?? null);
       } else {
         const fallback = user.user_metadata?.avatar_url;
         if (active) setAvatarUrl(typeof fallback === "string" && fallback.startsWith("https://") ? fallback : null);
       }
     };
-    void supabase.auth.getUser().then(({ data }) => updateAvatar(data.user));
     const refreshTimer = window.setInterval(() => { if (currentUser) void updateAvatar(currentUser); }, 50 * 60 * 1000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       window.setTimeout(() => { if (active) void updateAvatar(session?.user ?? null); }, 0);
@@ -127,13 +128,14 @@ export function Navbar({ transparent }: NavbarProps) {
                   key={link.name}
                   href={link.href}
                   className={cn(
-                    "text-xs uppercase tracking-[0.18em] transition-all duration-200 py-1",
+                    "relative text-xs uppercase tracking-[0.18em] transition-all duration-200 py-1",
                     active
                       ? "font-bold border-b border-current"
                       : "font-light hover:opacity-80 opacity-90"
                   )}
                 >
                   {link.name}
+                  <LinkPendingIndicator />
                 </Link>
               );
             })}
@@ -171,21 +173,21 @@ export function Navbar({ transparent }: NavbarProps) {
                 aria-expanded={accountMenuOpen}
               >
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+                  <Image src={avatarUrl} alt="" width={24} height={24} unoptimized className="h-6 w-6 rounded-full object-cover" />
                 ) : (
                   <User className="w-4 h-4 sm:w-5 sm:h-5 stroke-[1.5]" />
                 )}
               </button>
               {accountMenuOpen ? (
-                <div role="menu" className="absolute right-0 top-full z-[60] mt-3 w-52 overflow-hidden rounded-2xl border border-plum-100 bg-white p-1.5 text-plum-900 shadow-xl">
-                  <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                <div role="menu" className="absolute right-0 top-full z-[60] mt-3 w-52 overflow-hidden ui-popover border border-plum-100 bg-white text-plum-900 shadow-xl">
+                  <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Pengaturan akun
                   </Link>
-                  <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                  <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
                   </Link>
                   <div className="my-1 border-t border-plum-100" />
-                  <button type="button" role="menuitem" onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
+                  <button type="button" role="menuitem" onClick={signOut} className="flex w-full items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
                     <LogOut className="h-4 w-4" aria-hidden="true" />Logout
                   </button>
                 </div>
@@ -229,16 +231,10 @@ export function Navbar({ transparent }: NavbarProps) {
       </div>
 
       {/* Mobile Menu Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0, scale: 0.98 }}
-            animate={{ opacity: 1, height: "auto", scale: 1 }}
-            exit={{ opacity: 0, height: 0, scale: 0.98 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            style={{ transformOrigin: "top center" }}
+      {mobileMenuOpen && (
+          <div
             className={cn(
-              "lg:hidden px-6 pt-4 pb-8 flex flex-col gap-4 border-t mt-4",
+              "ui-reveal lg:hidden px-6 pt-4 pb-8 flex flex-col gap-4 border-t mt-4",
               isTransparent
                 ? "bg-neutral-950/95 backdrop-blur-lg border-white/10 text-white"
                 : "bg-white border-plum-100 text-plum-900"
@@ -252,11 +248,12 @@ export function Navbar({ transparent }: NavbarProps) {
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    "text-xs uppercase tracking-[0.2em] py-2 transition-colors",
+                    "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
                     active ? "font-bold text-white underline underline-offset-4" : "font-light opacity-80"
                   )}
                 >
                   {link.name}
+                  <LinkPendingIndicator />
                 </Link>
               );
             })}
@@ -268,9 +265,8 @@ export function Navbar({ transparent }: NavbarProps) {
             >
               Masuk / Akun
             </Link>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </header>
   );
 }

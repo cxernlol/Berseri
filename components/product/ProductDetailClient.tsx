@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
+import { canOptimizeProductImage } from "@/lib/products/product-image";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/components/ui/Toast";
 
@@ -59,8 +60,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             src={product.gambar}
             alt={product.nama}
             fill
-            unoptimized
-            priority
+            unoptimized={!canOptimizeProductImage(product.gambar)}
+            preload
             sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover"
           />
@@ -216,7 +217,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
             {activeTab === "makna" && (
               <div className="space-y-3">
-                <blockquote className="italic border-l-2 border-plum-400 pl-4 text-plum-800/90 text-xs sm:text-sm leading-relaxed">
+                <blockquote className="text-plum-800/90 text-xs sm:text-sm leading-relaxed">
                   &ldquo;{product.maknaBunga || product.deskripsi}&rdquo;
                 </blockquote>
                 <div className="text-xs text-plum-700 font-semibold pt-2">
@@ -308,7 +309,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               type="button"
               onClick={handleAddToCart}
               disabled={soldOut}
-              className="flex-1 py-3 px-6 rounded-full bg-plum-600 hover:bg-plum-700 disabled:cursor-not-allowed disabled:opacity-50 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-98"
+              className="flex-1 py-3 px-6 rounded-full bg-plum-600 hover:bg-plum-700 disabled:cursor-not-allowed disabled:opacity-50 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all ui-press"
             >
               <ShoppingCart className="w-4 h-4" />
               <span>{soldOut ? "Stok Habis" : "Tambah ke Keranjang"}</span>

@@ -3,11 +3,11 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { canOptimizeProductImage } from "@/lib/products/product-image";
 import {
   Trash2,
   Plus,
   Minus,
-  ArrowRight,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
@@ -61,7 +61,6 @@ export function CartView() {
             className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-semibold text-sm shadow-sm transition-all"
           >
             <span>Jelajahi Katalog</span>
-            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>
@@ -118,7 +117,7 @@ export function CartView() {
                     src={item.product.gambar}
                     alt={item.product.nama}
                     fill
-                      unoptimized
+                    unoptimized={!canOptimizeProductImage(item.product.gambar)}
                     sizes="100px"
                     className="object-cover"
                   />
@@ -267,10 +266,9 @@ export function CartView() {
           {/* CTA Proses Pesanan */}
           <Link
             href="/checkout"
-            className="w-full py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all active:scale-98"
+            className="w-full py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all ui-press"
           >
             <span>Proses Pesanan</span>
-            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

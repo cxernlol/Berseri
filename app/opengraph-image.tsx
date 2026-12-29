@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- ImageResponse requires native images. */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -43,7 +44,7 @@ export default async function OpenGraphImage() {
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 36 }}>
-              <img src={brandMarkData} width="76" height="76" />
+              <img src={brandMarkData} alt="" width={76} height={76} />
               <span style={{ fontSize: 32, fontWeight: 700 }}>Kembang Berseri</span>
             </div>
             <div style={{ fontSize: 48, lineHeight: 1.16, fontWeight: 700, marginBottom: 22 }}>
@@ -65,7 +66,7 @@ export default async function OpenGraphImage() {
               background: "#f1dfdc",
             }}
           >
-            <img src={brandMarkData} width="300" height="300" />
+            <img src={brandMarkData} alt="" width={300} height={300} />
           </div>
         </div>
       </div>

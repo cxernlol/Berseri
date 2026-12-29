@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef } from "react";
 
-// ponytail: 2D canvas particle loop. Max 25 petals to keep 60fps. Upgrade path: WebGL instancing if > 200 petals.
 export function PetalCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -17,7 +16,7 @@ export function PetalCanvas() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animId: number;
+    let animId = 0;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -88,10 +87,16 @@ export function PetalCanvas() {
       animId = requestAnimationFrame(render);
     };
 
-    render();
+    const updateVisibility = () => {
+      cancelAnimationFrame(animId);
+      if (!document.hidden) animId = requestAnimationFrame(render);
+    };
+    document.addEventListener("visibilitychange", updateVisibility);
+    updateVisibility();
 
     return () => {
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", updateVisibility);
       cancelAnimationFrame(animId);
     };
   }, []);
