@@ -9,7 +9,7 @@
 
 **Berseri** adalah aplikasi web toko bunga modern (*artisanal florist boutique*) yang dirancang dengan estetika visual elegan, animasi dinamis, serta pengalaman belanja buket bunga yang intuitif dan menyenangkan.
 
-🌐 **Live Demo:** [https://kembangberseri.vercel.app/](https://kembangberseri.vercel.app/)
+🌐 **Live Demo:** [https://kembangberseri.my.id/](https://kembangberseri.my.id/)
 
 ---
 
