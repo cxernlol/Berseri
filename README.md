@@ -59,7 +59,47 @@ Buka [localhost:3000](http://localhost:3000).
 
 Akses admin bergantung pada data `admin_users`. Kelola akun dan peran melalui konfigurasi admin yang tersedia di proyek. Produk dan stok tersimpan di Supabase dan dapat dikelola dari dashboard.
 
+### Supabase Auth
+
+Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, dan `SANDBOX_SUPABASE_SECRET_KEY` ke `.env.local`. Aktifkan login email dan password di Supabase Auth.
+
+Di **Authentication → URL Configuration**, set Site URL ke `https://kembangberseri.my.id`. Tambahkan URL berikut ke Redirect URLs untuk login Google.
+
+- `http://localhost:3000/auth/callback`
+- `https://kembangberseri.vercel.app/auth/callback`
+- `https://kembangberseri.my.id/auth/callback`
+- `https://www.kembangberseri.my.id/auth/callback`
+
+Untuk reset password, izinkan juga URL berikut.
+
+- `http://localhost:3000/auth/reset-password/callback`
+- `https://kembangberseri.my.id/auth/reset-password/callback`
+- `https://www.kembangberseri.my.id/auth/reset-password/callback`
+
+Callback khusus reset password memverifikasi token sekali pakai sebelum mengarahkan pengguna ke `/reset-password`. Di **Authentication → Email Templates**, kelola template Reset Password dan Confirm signup langsung dari dashboard. Setelah menyimpan template, minta email baru karena tautan lama tetap memakai format sebelumnya.
+
+Jika menggunakan Resend untuk email Auth, atur custom SMTP di Supabase dan pastikan domain pengirim sudah terverifikasi.
+
+### Data dan akses admin
+
+Jalankan [migrasi riwayat login](supabase/migrations/20261201000000_user_logins.sql) di Supabase SQL Editor. Tabel ini mencatat ID pengguna, metode login, dan waktu login dengan perlindungan RLS.
+
+Untuk memberi akses admin, buat atau pilih akun di **Authentication → Users**, pastikan emailnya terverifikasi, lalu tambahkan email tersebut ke `public.admin_users`. Admin diarahkan ke `/admin` setelah login, sedangkan pengguna biasa masuk ke `/dashboard`. Simpan password secara privat dan jangan commit `.env.local` atau secret key Supabase.
+
+Untuk mengaktifkan data produk, stok, pesanan, dan pelanggan, jalankan [migrasi store sync](supabase/migrations/20261201120000_store_sync.sql). Produk bawaan akan ditambahkan ke katalog. Pelacakan stok produk bawaan awalnya nonaktif karena jumlah aktual belum diketahui. Isi stok dan aktifkan pelacakannya di `/admin` sebelum membatasi pembelian berdasarkan stok. Produk baru memakai pelacakan stok secara default.
+
 ## Pembayaran dan invoice
+
+### Invoice email pembayaran
+
+Invoice dikirim melalui Resend saat pembayaran berubah menjadi `paid` melalui Midtrans atau saat admin menandai pembayaran diterima. Email checkout diprioritaskan, lalu email akun jika checkout kosong. Pesanan tanpa email tidak menerima invoice.
+
+1. Jalankan [migrasi antrean invoice](supabase/migrations/20261230120000_payment_invoice_email.sql) di Supabase sebelum deploy kode ini.
+2. Di Vercel, isi `RESEND_API_KEY` dengan API key Resend dan `RESEND_FROM_EMAIL` dengan alamat pengirim dari domain yang sudah diverifikasi, misalnya `Kembang Berseri <invoice@kembangberseri.my.id>`.
+3. Isi `CRON_SECRET` dengan nilai acak yang panjang. Vercel Cron mencoba ulang invoice yang belum terkirim setiap hari. Pengiriman pertama dicoba segera setelah pembayaran diterima.
+4. Deploy ulang setelah mengisi variabel. Konfigurasi SMTP Supabase Auth tetap digunakan untuk email autentikasi.
+
+Gunakan pesanan sandbox untuk memeriksa invoice. Penerimaan oleh Resend tercatat di `invoice_emails.sent_at`. Pesanan lama tidak dikirim otomatis.
 
 Gunakan key sandbox Midtrans untuk pengujian. Aplikasi meminta status pembayaran dan menerima notifikasi melalui `/api/midtrans/webhook`. Invoice dikirim ke email checkout, atau email akun jika email checkout kosong, setelah pembayaran tercatat berhasil.
 
