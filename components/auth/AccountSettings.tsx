@@ -66,7 +66,7 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
           <h2 className="text-lg font-bold text-plum-900">Informasi profil</h2>
           <p className="mt-1 text-xs text-plum-800/60">Perbarui nama pengguna dan nomor telepon.</p>
         </div>
-        <div className="grid gap-x-4 gap-y-1.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <label className="flex flex-col text-xs font-semibold text-plum-800/75">
             Nama pengguna
             <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="nickname" maxLength={40} required />
@@ -74,9 +74,11 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
           <label className="flex flex-col text-xs font-semibold text-plum-800/75">
             Nomor telepon
             <input className={inputClass} type="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} autoComplete="tel" maxLength={24} placeholder="+62 812-3456-7890" aria-describedby="profile-phone-help" />
+            <span id="profile-phone-help" className="mt-1.5 font-normal text-plum-800">Nomor disimpan di profil dan belum diverifikasi lewat SMS.</span>
           </label>
-          <p id="profile-phone-help" className="text-xs text-plum-800/65 xl:col-start-2 xl:row-start-2">Nomor disimpan di profil dan belum diverifikasi lewat SMS.</p>
-          <button className={`${buttonClass} mt-2 justify-self-end xl:col-start-3 xl:row-start-1 xl:mt-0 xl:self-end`} type="submit" disabled={savingProfile}><Save aria-hidden="true" className="h-4 w-4" />{savingProfile ? "Menyimpan..." : "Simpan profil"}</button>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button className={buttonClass} type="submit" disabled={savingProfile}><Save aria-hidden="true" className="h-4 w-4" />{savingProfile ? "Menyimpan..." : "Simpan profil"}</button>
         </div>
       </form>
 
@@ -85,7 +87,7 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pastel-pink text-plum-700"><LockKeyhole aria-hidden="true" className="h-5 w-5" /></span>
           <div><h2 className="text-lg font-bold text-plum-900">Ubah kata sandi</h2><p className="mt-1 text-xs text-plum-800/60">Gunakan minimal 8 karakter.</p></div>
         </div>
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs font-semibold text-plum-800/75">
             Kata sandi baru
             <span className="relative mt-1.5 block">
@@ -104,7 +106,9 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
               </button>
             </span>
           </label>
-          <button className={`${buttonClass} justify-self-end`} type="submit" disabled={savingPassword}><LockKeyhole aria-hidden="true" className="h-4 w-4" />{savingPassword ? "Memperbarui..." : "Perbarui kata sandi"}</button>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button className={buttonClass} type="submit" disabled={savingPassword}><LockKeyhole aria-hidden="true" className="h-4 w-4" />{savingPassword ? "Memperbarui..." : "Perbarui kata sandi"}</button>
         </div>
       </form>
     </div>
