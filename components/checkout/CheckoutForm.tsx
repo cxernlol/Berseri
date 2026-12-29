@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { canOptimizeProductImage } from "@/lib/products/product-image";
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Building2,
   QrCode,
-  Banknote,
   ShieldCheck,
   Copy,
   RefreshCw,
@@ -100,6 +99,7 @@ export function CheckoutForm() {
   });
 
   const [bank, setBank] = useState<"bca" | "bni" | "bri" | "permata">("bca");
+  const attemptId = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [orderComplete, setOrderComplete] = useState<{
@@ -113,6 +113,7 @@ export function CheckoutForm() {
     expiryAt: string | null;
     paid: boolean;
     failed: boolean;
+    requiresReview?: boolean;
   } | null>(null);
 
   const checkPaymentStatus = async (orderNumber: string, orderId: string, silent = false) => {
@@ -120,16 +121,18 @@ export function CheckoutForm() {
     try {
       const res = await fetch(`/api/midtrans/status?orderNumber=${encodeURIComponent(orderNumber)}`, { headers: { "x-order-token": orderId }, cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as { paid?: boolean; failed?: boolean };
+      const data = (await res.json()) as { paid?: boolean; failed?: boolean; requiresReview?: boolean };
       if (data.paid) {
-        setOrderComplete((prev) => (prev ? { ...prev, paid: true } : prev));
-        showToast("Pembayaran berhasil!", "success");
+        setOrderComplete((prev) => (prev ? { ...prev, paid: true, requiresReview: data.requiresReview } : prev));
+        showToast(data.requiresReview ? "Pembayaran diterima dan perlu ditinjau tim." : "Pembayaran berhasil!", "success");
       } else if (data.failed) {
         setOrderComplete((prev) => (prev ? { ...prev, failed: true } : prev));
         showToast("Pembayaran gagal atau sudah kedaluwarsa.", "error");
       } else if (!silent) {
         showToast("Pembayaran belum diterima. Coba lagi setelah transfer/scan.", "info");
       }
+    } catch {
+      if (!silent) showToast("Status pembayaran belum dapat diperiksa. Coba lagi.", "error");
     } finally {
       if (!silent) setIsCheckingStatus(false);
     }
@@ -137,10 +140,24 @@ export function CheckoutForm() {
 
   useEffect(() => {
     if (!orderComplete || orderComplete.paid || orderComplete.failed || (!orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken)) return;
-    const id = setInterval(() => {
-      void checkPaymentStatus(orderComplete.orderNumber, orderComplete.orderId, true);
-    }, 5000);
-    return () => clearInterval(id);
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    let delay = 15000;
+    const schedule = () => {
+      if (!stopped && !document.hidden) timer = setTimeout(poll, delay);
+    };
+    const poll = async () => {
+      await checkPaymentStatus(orderComplete.orderNumber, orderComplete.orderId, true);
+      delay = Math.min(delay * 2, 60000);
+      schedule();
+    };
+    const visibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) { delay = 15000; schedule(); }
+    };
+    schedule();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderComplete?.orderNumber, orderComplete?.paid, orderComplete?.failed, orderComplete?.vaNumber, orderComplete?.qrUrl, orderComplete?.snapToken]);
 
@@ -198,12 +215,12 @@ export function CheckoutForm() {
           </p>
           <p className="text-xs text-plum-800/60 max-w-md mx-auto">
             {orderComplete.paid
-              ? "Pembayaranmu telah diterima. Tim Kembang Berseri akan segera memproses pesananmu."
+              ? orderComplete.requiresReview ? "Pembayaran diterima setelah pembatalan. Tim Kembang Berseri akan meninjau pengembalian dana." : "Pembayaranmu telah diterima. Tim Kembang Berseri akan segera memproses pesananmu."
               : orderComplete.failed
                 ? "Pembayaran ditolak atau melewati batas waktu. Pesanan dibatalkan dan stok telah dikembalikan."
                 : orderComplete.vaNumber || orderComplete.qrUrl || orderComplete.snapToken
                 ? "Selesaikan pembayaran di bawah ini. Status akan terbarui otomatis setelah pembayaran masuk."
-                : "Pesananmu menunggu konfirmasi dan pembayaran dari tim Kembang Berseri."}
+                : "Pesanan tersimpan. Muat instruksi pembayaran atau periksa statusnya."}
           </p>
         </div>
 
@@ -268,8 +285,21 @@ export function CheckoutForm() {
           </div>
         </div>
 
+        {!orderComplete.paid && !orderComplete.failed && !orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken && (
+          <div className="space-y-3 rounded-2xl border border-plum-200 p-4 text-sm">
+            <p>Pesanan sudah tersimpan. Jika instruksi belum muncul, coba pembayaran lagi untuk pesanan ini.</p>
+            <button type="button" disabled={isSubmitting} onClick={async () => {
+              setIsSubmitting(true);
+              try { await preparePayment(orderComplete.orderNumber, orderComplete.orderId); }
+              finally { setIsSubmitting(false); }
+            }} className="rounded-xl bg-plum-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
+              {isSubmitting ? "Memuat..." : "Muat instruksi pembayaran"}
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          {!orderComplete.paid && !orderComplete.failed && (orderComplete.vaNumber || orderComplete.qrUrl) && (
+          {!orderComplete.paid && !orderComplete.failed && (
             <button
               type="button"
               disabled={isCheckingStatus}
@@ -316,90 +346,60 @@ export function CheckoutForm() {
     });
   };
 
+  const preparePayment = async (orderNumber: string, orderId: string) => {
+    try {
+      const response = await fetch("/api/midtrans/charge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber, orderId, bank }),
+      });
+      const charge = await response.json() as {
+        vaNumber?: string | null; bank?: string | null; qrUrl?: string | null;
+        expiryAt?: string | null; error?: string;
+      };
+      if (!response.ok || (!charge.vaNumber && !charge.qrUrl)) {
+        throw new Error(charge.error || "Instruksi pembayaran belum tersedia.");
+      }
+      setOrderComplete((previous) => previous ? {
+        ...previous, vaNumber: charge.vaNumber ?? null, vaBank: charge.bank ?? null,
+        qrUrl: charge.qrUrl ?? null, expiryAt: charge.expiryAt ?? null,
+      } : previous);
+      showToast("Instruksi pembayaran siap.", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Koneksi pembayaran gagal. Coba lagi.", "error");
+    }
+  };
+
   const createOrder = async () => {
+    attemptId.current ??= crypto.randomUUID();
     const response = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        attemptId: attemptId.current,
         channel: "checkout",
         form,
         discountCode: voucherCode,
         items: items.map((item) => ({
-          productId: item.product.id,
-          quantity: item.quantity,
-          note: item.catatanKhusus,
-          customizations: item.kustomisasiPilihan,
+          productId: item.product.id, quantity: item.quantity,
+          note: item.catatanKhusus, customizations: item.kustomisasiPilihan,
         })),
       }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Pesanan gagal disimpan. Coba lagi.");
-
-    let snapToken: string | null = null;
-    let vaNumber: string | null = null;
-    let vaBank: string | null = null;
-    let qrUrl: string | null = null;
-    let expiryAt: string | null = null;
-
-    let paymentError: string | null = null;
-    if (form.metodePembayaran === "transfer_bank" || form.metodePembayaran === "qris") {
-      const chargeRes = await fetch("/api/midtrans/charge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderNumber: result.order_number, orderId: result.id, bank }),
-      });
-      const charge = (await chargeRes.json().catch(() => null)) as {
-        vaNumber?: string | null;
-        bank?: string | null;
-        qrUrl?: string | null;
-        expiryTime?: string | null;
-        expiryAt?: string | null;
-        error?: string;
-      } | null;
-      if (chargeRes.ok && charge) {
-        vaNumber = charge.vaNumber ?? null;
-        vaBank = charge.bank ?? null;
-        qrUrl = charge.qrUrl ?? null;
-        expiryAt = charge.expiryAt ?? null;
-      } else {
-        paymentError = charge?.error || "Gagal membuat instruksi pembayaran.";
-      }
-    } else if (form.metodePembayaran === "kartu_kredit" && process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY) {
-      const tokenRes = await fetch("/api/midtrans/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderNumber: result.order_number, orderId: result.id }),
-      });
-      if (tokenRes.ok) {
-        const tokenData = (await tokenRes.json()) as { token?: string; expiryAt?: string | null };
-        snapToken = tokenData.token ?? null;
-        expiryAt = tokenData.expiryAt ?? null;
-      }
+    if (!response.ok) {
+      if (response.status === 400) attemptId.current = null;
+      throw new Error(result.error || "Pesanan gagal disimpan. Coba lagi.");
     }
 
+    // Keep the order before contacting Midtrans so a failed charge can be retried.
     setOrderComplete({
-      orderNumber: result.order_number,
-      orderId: result.id,
-      totalAmount: result.total_amount,
-      snapToken,
-      vaNumber,
-      vaBank,
-      qrUrl,
-      expiryAt,
-      paid: false,
-      failed: false,
+      orderNumber: result.order_number, orderId: result.id, totalAmount: result.total_amount,
+      snapToken: null, vaNumber: null, vaBank: null, qrUrl: null, expiryAt: null,
+      paid: result.payment_status === "paid", failed: result.payment_status === "failed",
     });
     clearCart();
-    if (snapToken) {
-      await openSnap(snapToken, result.order_number, result.id);
-    } else if (paymentError) {
-      showToast(paymentError, "error");
-    } else {
-      showToast(
-        vaNumber || qrUrl ? "Instruksi pembayaran siap." : "Pesanan berhasil disimpan.",
-        "success"
-      );
-    }
+    if (result.payment_status === "unpaid") await preparePayment(result.order_number, result.id);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -576,7 +576,7 @@ export function CheckoutForm() {
               <span>Metode Pembayaran</span>
             </h2>
 
-            <div role="radiogroup" aria-label="Metode pembayaran" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div role="radiogroup" aria-label="Metode pembayaran" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {[
                 {
                   id: "transfer_bank",
@@ -589,12 +589,6 @@ export function CheckoutForm() {
                   icon: QrCode,
                   title: "QRIS",
                   subtitle: "GoPay, OVO, Dana, ShopeePay",
-                },
-                {
-                  id: "cod",
-                  icon: Banknote,
-                  title: "COD (Bayar di Tempat)",
-                  subtitle: "Khusus area Bandung",
                 },
               ].map((m) => {
                 const IconComp = m.icon;

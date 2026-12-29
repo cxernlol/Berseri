@@ -3,8 +3,11 @@ import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { readJson } from "@/lib/read-json";
+import { isOrderToken } from "@/lib/order-access";
+import { reconcileExpiredOrders } from "@/lib/payment-reconciliation";
 
 type OrderRequest = {
+  attemptId?: string;
   channel?: "checkout" | "whatsapp";
   form?: Record<string, unknown>;
   discountCode?: string | null;
@@ -35,8 +38,11 @@ export async function POST(request: Request) {
   const form = body.form;
   const items = body.items;
   const channel = body.channel;
-  if (!form || !Array.isArray(items) || !items.length || items.length > 50 || !["checkout", "whatsapp"].includes(channel ?? "")) {
+  if (!isOrderToken(body.attemptId) || !form || !Array.isArray(items) || !items.length || items.length > 50 || channel !== "checkout") {
     return fail("Data pesanan tidak lengkap.", 400);
+  }
+  if (form.metodePembayaran !== "transfer_bank" && form.metodePembayaran !== "qris" && form.metodePembayaran !== "kartu_kredit") {
+    return fail("Metode pembayaran tidak valid.", 400);
   }
 
   const name = typeof form.namaLengkap === "string" ? form.namaLengkap.trim() : "";
@@ -62,7 +68,9 @@ export async function POST(request: Request) {
 
   const sessionClient = await createSupabaseServerClient();
   const { data: { user } } = await sessionClient.auth.getUser();
-  const { data, error } = await createSupabaseAdminClient().rpc("create_store_order", {
+  const db = createSupabaseAdminClient();
+  const orderArgs = {
+    p_attempt_id: body.attemptId,
     p_user_id: user?.id ?? null,
     p_customer_name: name,
     p_phone: phone,
@@ -81,7 +89,16 @@ export async function POST(request: Request) {
       note: typeof item.note === "string" ? item.note.slice(0, 500) : null,
       customizations: item.customizations && typeof item.customizations === "object" ? item.customizations : {},
     })),
-  });
+  };
+  let { data, error } = await db.rpc("create_store_order_once", orderArgs);
+  if (error && /stok produk.*tidak mencukupi/i.test(error.message)) {
+    try {
+      await reconcileExpiredOrders(5);
+      ({ data, error } = await db.rpc("create_store_order_once", orderArgs));
+    } catch {
+      // Keep the original stock error if the gateway is unavailable.
+    }
+  }
 
   if (error) {
     const knownInputError = /tidak valid|tidak ditemukan|tidak mencukupi|tidak aktif|stok produk|sudah digunakan/i.test(error.message);

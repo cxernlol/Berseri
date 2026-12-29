@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
   const { data: order, error } = await createSupabaseAdminClient()
     .from("orders")
-    .select("order_number, total_amount, payment_status, payment_method, customers(full_name, phone, email)")
+    .select("order_number, total_amount, payment_status, payment_method, payment_expires_at, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot")
     .eq("order_number", orderNumber)
     .eq("id", orderId)
     .maybeSingle();
@@ -46,11 +46,16 @@ export async function POST(request: Request) {
   if (error) return fail("Gagal memuat data pesanan.", 503);
   if (!order) return fail("Pesanan tidak ditemukan.", 404);
   if (order.payment_status !== "unpaid") return fail("Pesanan sudah diproses pembayarannya.", 400);
+  if (!order.payment_expires_at || new Date(order.payment_expires_at).getTime() <= Date.now()) return fail("Batas pembayaran telah berakhir.", 400);
   if (order.payment_method !== "transfer_bank" && order.payment_method !== "qris") {
     return fail("Metode pembayaran ini tidak menggunakan Core API.", 400);
   }
 
-  const customer = Array.isArray(order.customers) ? order.customers[0] : order.customers;
+  const customer = {
+    full_name: order.customer_name_snapshot,
+    phone: order.customer_phone_snapshot,
+    email: order.customer_email_snapshot,
+  };
   const chargeBody = {
     payment_type: order.payment_method === "qris" ? "qris" : "bank_transfer",
     transaction_details: {
@@ -78,17 +83,30 @@ export async function POST(request: Request) {
       Authorization: midtransAuthHeader(serverKey),
     },
     body: JSON.stringify(chargeBody),
-  });
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
+  if (!res) return fail("Koneksi pembayaran terputus. Muat ulang instruksi atau periksa status pembayaran.", 503);
 
-  const data = (await res.json().catch(() => null)) as ChargeResponse | null;
-  const statusCode = Number(data?.status_code ?? res.status);
-  if (!res.ok || statusCode >= 400) {
+  let data = (await res.json().catch(() => null)) as ChargeResponse | null;
+  let statusCode = Number(data?.status_code ?? res.status);
+  if (statusCode === 406 || /duplicate|already.*exist/i.test(data?.status_message ?? "")) {
+    const existing = await fetch(`${coreApiUrl}/${encodeURIComponent(order.order_number)}/status`, {
+      headers: { Accept: "application/json", Authorization: midtransAuthHeader(serverKey) },
+      signal: AbortSignal.timeout(15000),
+    }).catch(() => null);
+    if (existing?.ok) {
+      data = (await existing.json().catch(() => null)) as ChargeResponse | null;
+      statusCode = Number(data?.status_code ?? 200);
+    }
+  }
+  if ((!res.ok && statusCode >= 400) || statusCode >= 400) {
     return fail(data?.status_message || "Gagal membuat transaksi pembayaran.", 502);
   }
 
   const vaNumber = data?.va_numbers?.[0]?.va_number ?? data?.permata_va_number ?? null;
   const vaBank = data?.va_numbers?.[0]?.bank ?? (data?.permata_va_number ? "permata" : null);
   const qrUrl = data?.actions?.find((a) => a.name === "generate-qr-code")?.url ?? null;
+  if (!vaNumber && !qrUrl) return fail("Instruksi belum tersedia. Periksa status pembayaran sebelum mencoba lagi.", 409);
   const expiryAt = parseMidtransExpiryTime(data?.expiry_time)
     ?? new Date(Date.now() + MIDTRANS_PAYMENT_EXPIRY_MINUTES * 60_000).toISOString();
   await createSupabaseAdminClient().from("orders")
