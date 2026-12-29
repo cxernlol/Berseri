@@ -17,7 +17,7 @@ export function getProductImagePath(imageUrl: string): string | null {
 }
 
 export function isAllowedProductImageUrl(imageUrl: string, url: URL) {
-  return url.protocol === "https:" && (
-    url.hostname === "images.unsplash.com" || getProductImagePath(imageUrl) !== null
+  return url.protocol === "https:" && !url.username && !url.password && Boolean(url.hostname) && (
+    url.hostname === "images.unsplash.com" || getProductImagePath(imageUrl) !== null || url.hostname.includes(".")
   );
 }

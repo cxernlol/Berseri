@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { LockKeyhole, Save } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Save } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -10,6 +10,8 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
   const [phoneNumber, setPhoneNumber] = useState(phone);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const { showToast } = useToast();
@@ -85,11 +87,21 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
           <label className="block text-xs font-semibold text-plum-800/75">
             Kata sandi baru
-            <input className={inputClass} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+            <span className="relative mt-1.5 block">
+              <input className={`${inputClass} mt-0 pr-12`} type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+              <button type="button" onClick={() => setShowNewPassword((visible) => !visible)} aria-label={showNewPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showNewPassword} className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-plum-700 hover:bg-plum-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-700">
+                {showNewPassword ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            </span>
           </label>
           <label className="block text-xs font-semibold text-plum-800/75">
             Konfirmasi kata sandi baru
-            <input className={inputClass} type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+            <span className="relative mt-1.5 block">
+              <input className={`${inputClass} mt-0 pr-12`} type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} required />
+              <button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showConfirmPassword} className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-plum-700 hover:bg-plum-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-700">
+                {showConfirmPassword ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            </span>
           </label>
           <button className={`${buttonClass} justify-self-end`} type="submit" disabled={savingPassword}><LockKeyhole aria-hidden="true" className="h-4 w-4" />{savingPassword ? "Memperbarui..." : "Perbarui kata sandi"}</button>
         </div>

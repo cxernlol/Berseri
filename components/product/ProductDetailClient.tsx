@@ -59,6 +59,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             src={product.gambar}
             alt={product.nama}
             fill
+            unoptimized
             priority
             sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover"

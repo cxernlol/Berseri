@@ -133,19 +133,25 @@ export async function deleteProduct(id: string): Promise<AdminActionResult> {
   if (!id) return { success: false, message: "Produk tidak ditemukan." };
   try {
     const db = await getAdminDb();
-    const { data: imageUrl, error } = await db.rpc("admin_delete_product", { p_product_id: id });
-    if (error) {
-      return {
-        success: false,
-        message: error.message.includes("pesanan aktif")
-          ? "Produk masih digunakan pesanan yang sedang diproses. Selesaikan pesanan atau nonaktifkan produk."
-          : "Produk gagal dihapus.",
-      };
-    }
-    if (typeof imageUrl !== "string") return { success: false, message: "Produk tidak ditemukan." };
+    const { data: product, error: lookupError } = await db.from("products").select("image_url").eq("id", id).maybeSingle();
+    if (lookupError) return { success: false, message: "Produk gagal dimuat untuk dihapus." };
+    if (!product) return { success: false, message: "Produk tidak ditemukan." };
+
+    const { data: activeOrderItems, error: orderLookupError } = await db
+      .from("order_items")
+      .select("id, orders!inner(status)")
+      .eq("product_id", id)
+      .in("orders.status", ["pending_confirmation", "confirmed", "preparing"])
+      .limit(1);
+    if (orderLookupError) return { success: false, message: "Status pesanan produk gagal diverifikasi." };
+    if (activeOrderItems?.length) return { success: false, message: "Produk masih digunakan pesanan yang sedang diproses. Selesaikan pesanan atau nonaktifkan produk." };
+
+    const { data: deleted, error: deleteError } = await db.from("products").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) return { success: false, message: "Produk gagal dihapus. Periksa izin database atau pesanan yang masih terkait." };
+    if (!deleted) return { success: false, message: "Produk tidak ditemukan." };
 
     invalidateStorefront();
-    const imagePath = getProductImagePath(imageUrl);
+    const imagePath = getProductImagePath(product.image_url);
     if (imagePath) {
       try {
         const { error: storageError } = await db.storage.from(productImageBucket).remove([imagePath]);

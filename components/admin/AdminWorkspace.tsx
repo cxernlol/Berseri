@@ -122,6 +122,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const dateLocale = language === "en" ? "en-US" : "id-ID";
   const { showToast } = useToast();
   const [productDraft, setProductDraft] = useState<ProductInput | null>(null);
+  const [productImageLoadError, setProductImageLoadError] = useState(false);
   const [originalProductImage, setOriginalProductImage] = useState<string | null>(null);
   const [stagedImagePath, setStagedImagePath] = useState<string | null>(null);
   const [stagedImageUrl, setStagedImageUrl] = useState<string | null>(null);
@@ -200,6 +201,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
   function editProduct(product: ProductInput) {
     setProductDraft({ ...product });
+    setProductImageLoadError(false);
     setOriginalProductImage(product.gambar || null);
     setStagedImagePath(null);
     setStagedImageUrl(null);
@@ -466,7 +468,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "products" ? <section id="produk" aria-labelledby="products-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setProductImageLoadError(false); setOriginalProductImage(null); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
 
         {productDraft ? <form onSubmit={submitProduct} className="mb-6 rounded-2xl border border-plum-200 bg-pastel-bg p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" disabled={uploadingImage} onClick={() => void closeProductDraft()} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white disabled:opacity-50" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>
@@ -476,13 +478,13 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             <section className="rounded-xl border border-plum-100 bg-white p-3 sm:col-span-2 xl:col-span-3" aria-label="Foto produk">
               <div className="grid gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:items-center">
                 <div className="relative aspect-square w-full max-w-[104px] overflow-hidden rounded-xl border border-plum-100 bg-pastel-bg">
-                  {productImagePreview ? <Image src={productImagePreview} alt={`Pratinjau ${productDraft.nama || "foto produk"}`} fill sizes="104px" className="object-cover" /> : <div className="grid h-full place-items-center px-2 text-center text-[10px] text-plum-700/65">Pratinjau foto produk</div>}
+                  {productImagePreview && !productImageLoadError ? <Image src={productImagePreview} alt={`Pratinjau ${productDraft.nama || "foto produk"}`} fill unoptimized sizes="104px" className="object-cover" onError={() => setProductImageLoadError(true)} onLoad={() => setProductImageLoadError(false)} /> : <div className="grid h-full place-items-center px-2 text-center text-[10px] text-plum-700/65">{productImageLoadError ? "Gambar tidak dapat dimuat. Gunakan URL langsung ke file gambar." : "Pratinjau foto produk"}</div>}
                 </div>
                 <div className="grid gap-3 md:grid-cols-2 md:items-end">
                   <label className="block text-[11px] font-semibold text-plum-800/75">Unggah foto (maks. 5 MB)
                     <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingImage || saving} onChange={uploadProductImage} className="mt-1.5 block min-h-10 w-full cursor-pointer rounded-xl border border-plum-200 bg-white px-2 py-2 text-[10px] text-plum-800 file:mr-2 file:rounded-full file:border-0 file:bg-plum-50 file:px-3 file:py-1 file:text-[10px] file:font-bold file:text-plum-700" />
                   </label>
-                  <Field label="Atau masukkan URL gambar"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => setProductDraft({ ...productDraft, gambar: event.target.value })} /></Field>
+                  <Field label="Atau masukkan URL gambar"><input required type="url" className={inputClass} value={productDraft.gambar} onChange={(event) => { setProductImageLoadError(false); setProductDraft({ ...productDraft, gambar: event.target.value }); }} /></Field>
                   {uploadingImage ? <p className="text-[11px] font-semibold text-plum-700 md:col-span-2">Mengunggah foto...</p> : null}
                 </div>
               </div>
