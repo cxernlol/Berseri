@@ -171,6 +171,10 @@ body {
   }
 }
 
+#order-print-root {
+  display: none;
+}
+
 @media print {
   body:has(> #order-print-root) {
     display: block !important;
