@@ -7,7 +7,7 @@ import { Star, ShoppingCart, Heart } from "lucide-react";
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
 import { canOptimizeProductImage } from "@/lib/products/product-image";
-import { useCart } from "@/context/CartContext";
+import { useAddToCart } from "@/context/CartContext";
 import { useToast } from "@/components/ui/Toast";
 
 interface ProductCardProps {
@@ -15,7 +15,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addToCart } = useCart();
+  const addToCart = useAddToCart();
   const { showToast } = useToast();
   const [isLiked, setIsLiked] = useState(false);
   const soldOut = product.stockTracked && (product.stockQuantity ?? 0) < 1;
