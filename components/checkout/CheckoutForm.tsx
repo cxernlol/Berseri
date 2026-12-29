@@ -499,6 +499,14 @@ export function CheckoutForm() {
   const regencyLabel = (label: string) => language === "en"
     ? `${label.replace(/^Kabupaten /, "")} Regency`
     : label;
+  const citySublabel = (city: string) => {
+    if (language === "en") {
+      if (city.startsWith("Jakarta ")) return "Administrative City";
+      return DELIVERY_CITY_LABELS_EN[city] ? "City" : "City / Area";
+    }
+    if (city.startsWith("Jakarta ")) return "Kota Administrasi";
+    return DELIVERY_CITY_LABELS[city] ? "Kota" : "Kota / Area";
+  };
   const selectedCityLabel = form.kabupaten
     ? `${regencyLabel(form.kabupaten)}, ${form.kota}`
     : cityLabel(form.kota);
@@ -1035,7 +1043,12 @@ export function CheckoutForm() {
                               onClick={() => toggleRegency(regency.label)}
                               className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left font-semibold hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"
                             >
-                              <span>{regencyLabel(regency.label)}</span>
+                              <span className="min-w-0">
+                                <span className="block font-semibold">{regencyLabel(regency.label)}</span>
+                                <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                                  {language === "en" ? "Open cities / areas" : "Buka kota / area"}
+                                </span>
+                              </span>
                               <ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
                             </button>
                             {expanded ? <div role="listbox" aria-label={`${regencyLabel(regency.label)} areas`} className="border-l border-plum-200 ml-3">
@@ -1046,7 +1059,12 @@ export function CheckoutForm() {
                                 aria-selected={form.kabupaten === regency.label && form.kota === area}
                                 onClick={() => selectCity(area, regency.label)}
                                 className={`min-h-10 w-full rounded-lg px-4 py-2 text-left hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 ${form.kabupaten === regency.label && form.kota === area ? "bg-pastel-pink font-semibold" : ""}`}
-                              >{area}</button>)}
+                              >
+                                <span className="block font-semibold">{area}</span>
+                                <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                                  {regencyLabel(regency.label)}
+                                </span>
+                              </button>)}
                             </div> : null}
                           </div>;
                         })}
@@ -1058,7 +1076,12 @@ export function CheckoutForm() {
                             aria-selected={!form.kabupaten && form.kota === city}
                             onClick={() => selectCity(city)}
                             className={`min-h-10 w-full rounded-lg px-3 py-2 text-left hover:bg-pastel-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 ${!form.kabupaten && form.kota === city ? "bg-pastel-pink font-semibold" : ""}`}
-                          >{cityLabel(city)}</button>)}
+                          >
+                            <span className="block font-semibold">{cityLabel(city)}</span>
+                            <span className="mt-0.5 block text-[10px] font-normal text-plum-800/70">
+                              {citySublabel(city)}
+                            </span>
+                          </button>)}
                         </div>
                         {!filteredRegencies.length && !filteredDirectCities.length ? <p className="px-3 py-4 text-center text-plum-800/70">
                           {language === "en" ? "No city or regency found." : "Kota atau kabupaten tidak ditemukan."}
