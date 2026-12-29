@@ -107,6 +107,17 @@ bun dev
 ```
 Buka browser di **[http://localhost:3000](http://localhost:3000)**.
 
+### Invoice email pembayaran
+
+Invoice dikirim melalui Resend saat pembayaran berubah menjadi `paid` melalui Midtrans atau saat admin menandai pembayaran diterima. Email checkout diprioritaskan, lalu email akun jika checkout kosong. Pesanan tanpa email tidak menerima invoice.
+
+1. Jalankan [migrasi antrean invoice](supabase/migrations/20261230120000_payment_invoice_email.sql) di Supabase sebelum deploy kode ini.
+2. Di Vercel, isi `RESEND_API_KEY` dengan API key Resend dan `RESEND_FROM_EMAIL` dengan alamat pengirim dari domain yang sudah diverifikasi, misalnya `Kembang Berseri <invoice@kembangberseri.my.id>`.
+3. Isi `CRON_SECRET` dengan nilai acak yang panjang. Vercel Cron mencoba ulang invoice yang belum terkirim setiap hari. Pengiriman pertama dicoba segera setelah pembayaran diterima.
+4. Deploy ulang setelah mengisi variabel. Konfigurasi SMTP Supabase Auth tetap digunakan untuk email autentikasi.
+
+Gunakan pesanan sandbox untuk memeriksa invoice. Penerimaan oleh Resend tercatat di `invoice_emails.sent_at`. Pesanan lama tidak dikirim otomatis.
+
 ### Supabase Auth
 
 Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, allow `http://localhost:3000/auth/callback`, `https://kembangberseri.vercel.app/auth/callback`, `https://kembangberseri.my.id/auth/callback`, and `https://www.kembangberseri.my.id/auth/callback` for Google sign-in. For password recovery, also allow `http://localhost:3000/auth/reset-password/callback`, `https://kembangberseri.my.id/auth/reset-password/callback`, and `https://www.kembangberseri.my.id/auth/reset-password/callback`. The dedicated recovery callback avoids query-string allowlist mismatches and returns to `/reset-password`. Configure Resend as Supabase's custom SMTP provider to deliver auth emails and check its sender domain verification before testing password recovery.

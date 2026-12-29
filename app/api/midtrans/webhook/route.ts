@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader, verifyMidtransSignature } from "@/lib/midtrans";
+import { sendOrderInvoice } from "@/lib/invoice-email";
 
 type MidtransNotification = {
   order_id?: string;
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
     const { error } = await db.rpc("admin_apply_midtrans_payment_status", { p_order_id: order.id, p_payment_status: "paid" });
     if (error) return NextResponse.json({ error: "Failed to update payment status" }, { status: 503 });
     revalidateTag("store-products", { expire: 0 });
+    await sendOrderInvoice(order.id);
   } else if (currentStatus === "refund" || currentStatus === "partial_refund") {
     const { error } = await db
       .from("orders")

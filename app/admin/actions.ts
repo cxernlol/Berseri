@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProductImagePath, isAllowedProductImageUrl, productImageBucket } from "@/lib/products/product-image";
 import type { ProductCategory } from "@/types";
+import { sendOrderInvoice } from "@/lib/invoice-email";
 
 export type AdminActionResult = { success: boolean; message: string };
 
@@ -241,6 +242,7 @@ export async function updatePaymentStatus(id: string, status: "unpaid" | "paid")
     const db = await getAdminDb();
     const { error } = await db.from("orders").update({ payment_status: status, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) return { success: false, message: "Status pembayaran gagal diperbarui." };
+    if (status === "paid") await sendOrderInvoice(id);
     revalidatePath("/admin");
     revalidatePath("/dashboard");
     return { success: true, message: "Status pembayaran diperbarui." };
