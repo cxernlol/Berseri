@@ -120,6 +120,8 @@ Gunakan pesanan sandbox untuk memeriksa invoice. Penerimaan oleh Resend tercatat
 
 ### Supabase Auth
 
+For password recovery, set **Authentication → Email Templates → Reset Password** to the contents of [recovery.html](supabase/templates/recovery.html). The template uses the Site URL and a single-use token hash verified by the application. Set the Site URL to `https://kembangberseri.my.id` and request a new email after saving. The old email links keep their original format.
+
 Tambahkan `NEXT_PUBLIC_SANDBOX_SUPABASE_URL`, `NEXT_PUBLIC_SANDBOX_SUPABASE_PUBLISHABLE_KEY`, `SANDBOX_SUPABASE_URL`, and `SANDBOX_SUPABASE_SECRET_KEY` to `.env.local`. Enable email/password sign-in in Supabase Auth. In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, allow `http://localhost:3000/auth/callback`, `https://kembangberseri.vercel.app/auth/callback`, `https://kembangberseri.my.id/auth/callback`, and `https://www.kembangberseri.my.id/auth/callback` for Google sign-in. For password recovery, also allow `http://localhost:3000/auth/reset-password/callback`, `https://kembangberseri.my.id/auth/reset-password/callback`, and `https://www.kembangberseri.my.id/auth/reset-password/callback`. The dedicated recovery callback avoids query-string allowlist mismatches and returns to `/reset-password`. Configure Resend as Supabase's custom SMTP provider to deliver auth emails and check its sender domain verification before testing password recovery.
 
 Apply [`supabase/migrations/20261201000000_user_logins.sql`](supabase/migrations/20261201000000_user_logins.sql) in the Supabase SQL Editor to create the RLS-protected login history table. It records the user ID, sign-in provider, and timestamp for successful email and Google sign-ins.

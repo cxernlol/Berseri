@@ -18,7 +18,7 @@ export default function ResetPasswordPage() {
     const supabase = createSupabaseBrowserClient();
     const hasCallbackError = new URLSearchParams(window.location.search).get("error") === "auth";
     void supabase.auth.getSession().then(({ data }) => {
-      const validSession = Boolean(data.session);
+      const validSession = Boolean(data.session) && !hasCallbackError;
       setHasRecoverySession(validSession);
       if (hasCallbackError) setError("Tautan reset tidak dapat diverifikasi. Minta tautan baru dari halaman masuk.");
       else if (!validSession) setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari halaman masuk.");
