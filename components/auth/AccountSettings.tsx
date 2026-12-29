@@ -65,17 +65,17 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
           <h2 className="text-lg font-bold text-plum-900">Informasi profil</h2>
           <p className="mt-1 text-xs text-plum-800/60">Perbarui nama pengguna dan nomor telepon.</p>
         </div>
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
-          <label className="block text-xs font-semibold text-plum-800/75">
+        <div className="grid gap-x-4 gap-y-1.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <label className="flex flex-col text-xs font-semibold text-plum-800/75">
             Nama pengguna
             <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="nickname" maxLength={40} required />
           </label>
-          <label className="block text-xs font-semibold text-plum-800/75">
+          <label className="flex flex-col text-xs font-semibold text-plum-800/75">
             Nomor telepon
-            <input className={inputClass} type="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} autoComplete="tel" maxLength={24} placeholder="+62 812-3456-7890" />
-            <span className="mt-1 block font-normal text-plum-800/50">Nomor disimpan di profil dan belum diverifikasi lewat SMS.</span>
+            <input className={inputClass} type="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} autoComplete="tel" maxLength={24} placeholder="+62 812-3456-7890" aria-describedby="profile-phone-help" />
           </label>
-          <button className={`${buttonClass} justify-self-end`} type="submit" disabled={savingProfile}><Save aria-hidden="true" className="h-4 w-4" />{savingProfile ? "Menyimpan..." : "Simpan profil"}</button>
+          <p id="profile-phone-help" className="text-xs text-plum-800/65 xl:col-start-2 xl:row-start-2">Nomor disimpan di profil dan belum diverifikasi lewat SMS.</p>
+          <button className={`${buttonClass} mt-2 justify-self-end xl:col-start-3 xl:row-start-1 xl:mt-0 xl:self-end`} type="submit" disabled={savingProfile}><Save aria-hidden="true" className="h-4 w-4" />{savingProfile ? "Menyimpan..." : "Simpan profil"}</button>
         </div>
       </form>
 
