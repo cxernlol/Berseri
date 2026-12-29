@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
   const { data: order, error } = await createSupabaseAdminClient()
     .from("orders")
-    .select("order_number, total_amount, payment_status, payment_method, customers(full_name, phone, email)")
+    .select("order_number, total_amount, payment_status, payment_method, payment_expires_at, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot")
     .eq("order_number", orderNumber)
     .eq("id", orderId)
     .maybeSingle();
@@ -31,9 +31,10 @@ export async function POST(request: Request) {
   if (error) return fail("Gagal memuat data pesanan.", 503);
   if (!order) return fail("Pesanan tidak ditemukan.", 404);
   if (order.payment_status !== "unpaid") return fail("Pesanan sudah diproses pembayarannya.", 400);
+  if (!order.payment_expires_at || new Date(order.payment_expires_at).getTime() <= Date.now()) return fail("Batas pembayaran telah berakhir.", 400);
   if (order.payment_method === "cod") return fail("Metode COD tidak menggunakan pembayaran online.", 400);
 
-  const customer = Array.isArray(order.customers) ? order.customers[0] : order.customers;
+  const customer = { full_name: order.customer_name_snapshot, phone: order.customer_phone_snapshot, email: order.customer_email_snapshot };
   const enabledPayments = MIDTRANS_ENABLED_PAYMENTS[order.payment_method];
   const origin = "https://www.kembangberseri.my.id";
   const expiryStart = new Date();

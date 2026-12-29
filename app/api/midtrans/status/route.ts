@@ -28,15 +28,17 @@ export async function GET(request: Request) {
 
   if (order.payment_status === "paid") {
     await sendOrderInvoice(order.id);
-    return NextResponse.json({ paid: true, transactionStatus: "settlement" });
-  }
-  if (order.payment_status === "failed") {
-    return NextResponse.json({ paid: false, failed: true, transactionStatus: "expire" });
+    return NextResponse.json({ paid: true, requiresReview: order.status === "cancelled", transactionStatus: "settlement" });
   }
 
   const res = await fetch(`${coreApiUrl}/${encodeURIComponent(orderNumber)}/status`, {
     headers: { Accept: "application/json", Authorization: midtransAuthHeader(serverKey) },
-  });
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => null);
+  if (!res || !res.ok) {
+    if (order.payment_status === "failed") return NextResponse.json({ paid: false, failed: true, transactionStatus: "expire" });
+    return NextResponse.json({ error: "Status pembayaran belum tersedia." }, { status: 503 });
+  }
   const data = (await res.json().catch(() => null)) as
     | { transaction_status?: string; fraud_status?: string }
     | null;
@@ -53,5 +55,5 @@ export async function GET(request: Request) {
     revalidateTag("store-products", { expire: 0 });
   }
 
-  return NextResponse.json({ paid, failed: ["deny", "cancel", "expire", "failure"].includes(data?.transaction_status ?? ""), transactionStatus: data?.transaction_status ?? "pending" });
+  return NextResponse.json({ paid, requiresReview: paid && order.status === "cancelled", failed: ["deny", "cancel", "expire", "failure"].includes(data?.transaction_status ?? ""), transactionStatus: data?.transaction_status ?? "pending" });
 }
