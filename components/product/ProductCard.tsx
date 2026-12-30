@@ -78,7 +78,7 @@ export function ProductCard({ product }: ProductCardProps) {
               type="button"
               onClick={handleToggleLike}
               className="absolute top-3 right-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform ui-press"
-              aria-label="Simpan ke wishlist"
+              aria-label={isLiked ? `Hapus ${product.nama} dari wishlist` : `Simpan ${product.nama} ke wishlist`}
               aria-pressed={isLiked}
             >
               <Heart

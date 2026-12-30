@@ -921,12 +921,15 @@ export function CheckoutForm() {
                 <input
                   id="full-name"
                   type="text"
+                  autoComplete="name"
                   placeholder="Masukkan nama lengkap"
                   value={form.namaLengkap}
+                  aria-invalid={Boolean(fieldErrors.namaLengkap)}
+                  aria-describedby={fieldErrors.namaLengkap ? "full-name-error" : undefined}
                   onChange={(e) => { setForm({ ...form, namaLengkap: e.target.value }); setFieldErrors((current) => ({ ...current, namaLengkap: "" })); }}
-                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.namaLengkap ? "border-red-400" : "border-plum-200"}`}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.namaLengkap ? "border-red-400" : "border-plum-200"}`}
                 />
-                {fieldErrors.namaLengkap ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.namaLengkap}</p> : null}
+                {fieldErrors.namaLengkap ? <p id="full-name-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.namaLengkap}</p> : null}
               </div>
 
               <div>
@@ -936,12 +939,15 @@ export function CheckoutForm() {
                 <input
                   id="phone-number"
                   type="tel"
+                  autoComplete="tel"
                   placeholder="0812-xxxx-xxxx"
                   value={form.nomorWhatsapp}
+                  aria-invalid={Boolean(fieldErrors.nomorWhatsapp)}
+                  aria-describedby={fieldErrors.nomorWhatsapp ? "phone-number-error" : undefined}
                   onChange={(e) => { setForm({ ...form, nomorWhatsapp: e.target.value }); setFieldErrors((current) => ({ ...current, nomorWhatsapp: "" })); }}
-                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.nomorWhatsapp ? "border-red-400" : "border-plum-200"}`}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.nomorWhatsapp ? "border-red-400" : "border-plum-200"}`}
                 />
-                {fieldErrors.nomorWhatsapp ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.nomorWhatsapp}</p> : null}
+                {fieldErrors.nomorWhatsapp ? <p id="phone-number-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.nomorWhatsapp}</p> : null}
               </div>
 
               <div>
@@ -951,12 +957,15 @@ export function CheckoutForm() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="contoh@email.com"
                   value={form.email}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
                   onChange={(e) => { setForm({ ...form, email: e.target.value }); setFieldErrors((current) => ({ ...current, email: "" })); }}
-                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.email ? "border-red-400" : "border-plum-200"}`}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.email ? "border-red-400" : "border-plum-200"}`}
                 />
-                {fieldErrors.email ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.email}</p> : null}
+                {fieldErrors.email ? <p id="email-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.email}</p> : null}
               </div>
             </div>
           </div>
@@ -975,18 +984,21 @@ export function CheckoutForm() {
                 <textarea
                   id="delivery-address"
                   rows={2}
+                  autoComplete="street-address"
                   placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..."
                   value={form.alamatLengkap}
+                  aria-invalid={Boolean(fieldErrors.alamatLengkap)}
+                  aria-describedby={fieldErrors.alamatLengkap ? "delivery-address-error" : undefined}
                   onChange={(e) => { setForm({ ...form, alamatLengkap: e.target.value }); setFieldErrors((current) => ({ ...current, alamatLengkap: "" })); }}
-                  className={`w-full p-3 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.alamatLengkap ? "border-red-400" : "border-plum-200"}`}
+                  className={`w-full p-3 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.alamatLengkap ? "border-red-400" : "border-plum-200"}`}
                 />
-                {fieldErrors.alamatLengkap ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.alamatLengkap}</p> : null}
+                {fieldErrors.alamatLengkap ? <p id="delivery-address-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.alamatLengkap}</p> : null}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="delivery-city" className="block text-xs font-bold text-plum-900 mb-1">
-                    {language === "en" ? "City / Area *" : "Kota / Area *"}
+                    Kota / Area *
                   </label>
                   <div className="relative">
                     <button
@@ -1130,10 +1142,12 @@ export function CheckoutForm() {
                     maxLength={10}
                     placeholder="Masukkan kode pos"
                     value={form.kodePos}
+                    aria-invalid={Boolean(fieldErrors.kodePos)}
+                    aria-describedby={fieldErrors.kodePos ? "postal-code-error" : undefined}
                     onChange={(e) => { setForm({ ...form, kodePos: e.target.value }); setFieldErrors((current) => ({ ...current, kodePos: "" })); }}
-                    className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.kodePos ? "border-red-400" : "border-plum-200"}`}
+                    className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.kodePos ? "border-red-400" : "border-plum-200"}`}
                   />
-                  {fieldErrors.kodePos ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.kodePos}</p> : null}
+                  {fieldErrors.kodePos ? <p id="postal-code-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.kodePos}</p> : null}
                 </div>
               </div>
 
@@ -1228,7 +1242,7 @@ export function CheckoutForm() {
               placeholder="Contoh: 'Tolong tuliskan selamat ulang tahun di kartu untuk Mama', atau permintaan khusus lainnya..."
               value={form.catatanPesanan}
               onChange={(e) => setForm({ ...form, catatanPesanan: e.target.value })}
-              className="w-full p-3 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+              className="w-full p-3 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600"
             />
           </div>
         </div>

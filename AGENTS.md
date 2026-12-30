@@ -36,3 +36,11 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project notes (Kembang Berseri)
+
+- **Stack:** Next.js 16.5.3 (App Router with `cacheComponents: true`), Supabase (Auth, Postgres, Storage, Realtime), Midtrans Core API (`transfer_bank`, `qris`), and Vercel.
+- **Auth & Admin:** `proxy.ts` refreshes Supabase sessions. Admin routes and actions require a verified email listed in `admin_users`.
+- **Orders & Payments:** Order totals, stock reservation, and payment state transitions go through Supabase RPCs (`create_store_order`, `admin_apply_midtrans_payment_status`, `admin_update_payment_status`, `admin_update_order_status`) rather than direct table updates.
+- **API Guards:** `/api/midtrans/charge` and `/api/midtrans/status` verify both `order_number` and the order UUID token (`orderId` / `x-order-token`). `/api/midtrans/webhook` verifies the SHA-512 `signature_key`. `/api/cron/*` routes require `Authorization: Bearer <CRON_SECRET>`. `/api/admin/sales-export` checks admin auth via `getAdminDb()`.
+- **Verification:** Run `bunx tsc --noEmit`, `bun run lint`, and `bun run build` before pushing.

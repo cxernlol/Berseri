@@ -164,68 +164,70 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
       </div>
 
       {/* Filter Bar & Sorting Row */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-plum-100 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowFilters(!showFilters)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
-              showFilters
-                ? "bg-plum-100 text-plum-900 border-plum-300"
-                : "bg-pastel-bg text-plum-800 border-plum-200 hover:bg-plum-50"
-            }`}
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>Filter Rentang Harga</span>
-          </button>
-
-          {isFiltered && (
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-plum-100 shadow-2xs">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={handleResetFilter}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors"
+              onClick={() => setShowFilters(!showFilters)}
+              aria-expanded={showFilters}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-plum-500/30 ${
+                showFilters
+                  ? "bg-plum-100 text-plum-900 border-plum-300"
+                  : "bg-pastel-bg text-plum-800 border-plum-200 hover:bg-plum-50"
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Hapus Filter</span>
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Filter Rentang Harga</span>
             </button>
-          )}
-        </div>
 
-        {(queryInput.trim() || selectedCategory !== "Semua" || pricePreset !== "all") ? <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-plum-100 bg-white px-4 py-3 text-xs">
-          <span className="font-semibold text-plum-800">Filter aktif:</span>
-          {queryInput.trim() ? <button type="button" onClick={() => { setQueryInput(""); setQuery(""); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Pencarian: {queryInput.trim()} ×</button> : null}
-          {selectedCategory !== "Semua" ? <button type="button" onClick={() => { setSelectedCategory("Semua"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Kategori: {selectedCategory} ×</button> : null}
-          {pricePreset !== "all" ? <button type="button" onClick={() => { setPricePreset("all"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Harga: {ranges[pricePreset]?.[0] ? `Rp${ranges[pricePreset][0].toLocaleString("id-ID")}–Rp${ranges[pricePreset][1].toLocaleString("id-ID")}` : ""} ×</button> : null}
-          <button type="button" onClick={handleResetFilter} className="ml-auto font-bold text-rose-600 hover:text-rose-700">Reset semua</button>
-        </div> : null}
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Hapus Filter</span>
+              </button>
+            )}
+          </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-3">
-          <span role="status" aria-live="polite" className="text-xs font-medium text-plum-800/70">
-            {loading ? <span className="inline-flex items-center gap-1"><span className="h-2 w-2 animate-pulse rounded-full bg-plum-500" />Memuat produk…</span> : `${count} produk ditemukan`}
-          </span>
+          <div className="flex items-center justify-between sm:justify-end gap-3">
+            <span role="status" aria-live="polite" className="text-xs font-medium text-plum-800/70">
+              {loading ? <span className="inline-flex items-center gap-1"><span className="h-2 w-2 animate-pulse rounded-full bg-plum-500" />Memuat produk…</span> : `${count} produk ditemukan`}
+            </span>
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-by" className="text-xs text-plum-800/70 font-semibold whitespace-nowrap">
-              Urutkan:
-            </label>
-            <select
-              id="sort-by"
-              value={sortBy}
-              onChange={(e) => {
-                setPage(1);
-                setSortBy(
-                  e.target.value as "terlaris" | "termurah" | "termahal" | "rating"
-                );
-              }}
-              className="text-xs font-semibold bg-pastel-bg border border-plum-200 rounded-xl px-3 py-2 text-plum-900 focus:outline-hidden focus:border-plum-600"
-            >
-              <option value="terlaris">Terlaris</option>
-              <option value="termurah">Harga: Rendah ke Tinggi</option>
-              <option value="termahal">Harga: Tinggi ke Rendah</option>
-              <option value="rating">Rating Tertinggi</option>
-            </select>
+            <div className="flex items-center gap-2">
+              <label htmlFor="sort-by" className="text-xs text-plum-800/70 font-semibold whitespace-nowrap">
+                Urutkan:
+              </label>
+              <select
+                id="sort-by"
+                value={sortBy}
+                onChange={(e) => {
+                  setPage(1);
+                  setSortBy(
+                    e.target.value as "terlaris" | "termurah" | "termahal" | "rating"
+                  );
+                }}
+                className="text-xs font-semibold bg-pastel-bg border border-plum-200 rounded-xl px-3 py-2 text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600"
+              >
+                <option value="terlaris">Terlaris</option>
+                <option value="termurah">Harga: Rendah ke Tinggi</option>
+                <option value="termahal">Harga: Tinggi ke Rendah</option>
+                <option value="rating">Rating Tertinggi</option>
+              </select>
+            </div>
           </div>
         </div>
+
+        {(queryInput.trim() || selectedCategory !== "Semua" || pricePreset !== "all") ? <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-plum-100 bg-white px-4 py-2.5 text-xs">
+          <span className="font-semibold text-plum-800">Filter aktif:</span>
+          {queryInput.trim() ? <button type="button" onClick={() => { setQueryInput(""); setQuery(""); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1 font-semibold text-plum-800">Pencarian: {queryInput.trim()} ×</button> : null}
+          {selectedCategory !== "Semua" ? <button type="button" onClick={() => { setSelectedCategory("Semua"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1 font-semibold text-plum-800">Kategori: {selectedCategory} ×</button> : null}
+          {pricePreset !== "all" ? <button type="button" onClick={() => { setPricePreset("all"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1 font-semibold text-plum-800">Harga: {ranges[pricePreset]?.[0] ? `Rp${ranges[pricePreset][0].toLocaleString("id-ID")}–Rp${ranges[pricePreset][1].toLocaleString("id-ID")}` : ""} ×</button> : null}
+        </div> : null}
       </div>
 
       {/* Expanded Price Filter Section */}
