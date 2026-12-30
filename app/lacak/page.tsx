@@ -11,7 +11,8 @@ export const metadata = {
 async function TrackerContent({ searchParams }: { searchParams: Promise<{ orderNumber?: string | string[] }> }) {
   const params = await searchParams;
   const raw = Array.isArray(params.orderNumber) ? params.orderNumber[0] : params.orderNumber;
-  return <OrderTracker initialOrderNumber={raw?.trim() ?? ""} />;
+  const orderNumber = raw?.trim() ?? "";
+  return <OrderTracker key={orderNumber} initialOrderNumber={orderNumber} />;
 }
 
 export default function TrackOrderPage({ searchParams }: { searchParams: Promise<{ orderNumber?: string | string[] }> }) {

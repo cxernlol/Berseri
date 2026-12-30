@@ -55,6 +55,8 @@ export function OrderTracker({ initialOrderNumber = "" }: { initialOrderNumber?:
   async function lookup(orderNum: string, syncUrl = true) {
     const clean = orderNum.trim().toUpperCase();
     if (!clean) {
+      setResult(null);
+      if (syncUrl) window.history.replaceState(null, "", "/lacak");
       setError("Masukkan nomor pesanan terlebih dahulu.");
       return;
     }
