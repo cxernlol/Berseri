@@ -9,6 +9,12 @@ import { MotionReveal } from "@/components/ui/MotionReveal";
 import { getDashboardUser } from "@/lib/auth/dashboard-user";
 import { formatRupiah } from "@/lib/utils";
 
+const orderBadgeStyles: Record<string, string> = {
+  completed: "bg-emerald-100 text-emerald-900",
+  cancelled: "bg-red-100 text-red-900",
+  pending_confirmation: "bg-amber-100 text-amber-900",
+};
+
 const orderStatuses: Record<string, string> = {
   pending_confirmation: "Menunggu konfirmasi",
   confirmed: "Dikonfirmasi",
@@ -85,64 +91,75 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-plum-100 pb-4">
               <div>
                 <div className="flex items-center gap-2"><p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p><CopyButton value={order.order_number} label="Copy nomor pesanan" successLabel="Disalin" /></div>
-                <p className="mt-1 text-xs text-plum-800">{new Date(order.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB</p>
+                <p className="mt-1 text-xs text-plum-800/75 tabular-nums">
+                  {new Date(order.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB
+                  {" · "}
+                  <span className="font-semibold text-plum-900">{order.order_items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0} item</span>
+                  {" · "}
+                  <span className="font-bold text-plum-900">{formatRupiah(order.total_amount)}</span>
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span data-history-status-badge className={`rounded-full px-3 py-1.5 text-xs font-semibold ${order.status === "cancelled" ? "bg-red-100 text-red-900" : order.status === "pending_confirmation" ? "bg-amber-100 text-amber-900" : "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span data-history-status-badge className={`rounded-full px-3 py-1.5 text-xs font-semibold ${orderBadgeStyles[order.status] ?? "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
                 <PrintOrderButton />
               </div>
             </div>
 
-            <details className="mt-4 rounded-xl border border-plum-100 px-3 py-2">
-              <summary className="cursor-pointer text-xs font-semibold text-plum-800">Lihat detail pesanan</summary>
-            <div className="mt-4 rounded-2xl bg-pastel-bg p-4">
-              <h2 className="text-sm font-bold text-plum-900">Timeline pesanan</h2>
-              <ol className="mt-3 space-y-3">
-                {statusTimeline(order).map((entry, index) => <li key={`${entry.status}-${entry.changed_at}`} className="flex gap-3">
-                  <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${index === statusTimeline(order).length - 1 ? "bg-plum-600" : "bg-plum-300"}`} />
-                  <div><p className="text-xs font-semibold text-plum-900">{statusTimelineLabels[entry.status] ?? entry.status}</p><p className="mt-0.5 text-[10px] text-plum-800/60">{new Date(entry.changed_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB</p></div>
-                </li>)}
-              </ol>
-            </div>
-            <div className="grid gap-5 py-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
-              <div>
-                <h2 className="mb-2 text-sm font-bold text-plum-900">Detail pembelian</h2>
-                <ul className="divide-y divide-plum-50">
-                  {order.order_items?.map((item, index) => {
-                    const customizations = Object.entries((item.customizations ?? {}) as Record<string, unknown>)
-                      .map(([label, value]) => [label, displayCustomization(value)] as const)
-                      .filter(([, value]) => value);
-                    return <li key={`${order.id}-${index}`} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-1">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-plum-900">{item.product_name}</p>
-                        <p className="mt-1 text-xs text-plum-800/60">{item.quantity} × {formatRupiah(item.unit_price)}</p>
-                        {customizations.length ? <dl className="mt-2 space-y-1 text-xs text-plum-800/60">{customizations.map(([label, value]) => <div key={label}><dt className="inline">{label}: </dt><dd className="inline">{value}</dd></div>)}</dl> : null}
-                        {item.note ? <p className="mt-2 text-xs text-plum-800/60">Catatan produk: {item.note}</p> : null}
-                      </div>
-                      <span className="shrink-0 text-sm font-semibold text-plum-900">{formatRupiah(item.line_total)}</span>
-                    </li>;
-                  })}
-                </ul>
-              </div>
+            <details className="mt-3">
+              <summary className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 text-xs font-semibold text-plum-700 hover:bg-plum-50">Lihat detail pesanan</summary>
+            <div className="mt-3 grid gap-5 border-t border-plum-100 pt-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(240px,1fr)]">
+              <div className="flex flex-col justify-between gap-4">
+                <div>
+                  <h2 className="mb-2 text-sm font-bold text-plum-900">Detail pembelian</h2>
+                  <ul className="divide-y divide-plum-50">
+                    {order.order_items?.map((item, index) => {
+                      const customizations = Object.entries((item.customizations ?? {}) as Record<string, unknown>)
+                        .map(([label, value]) => [label, displayCustomization(value)] as const)
+                        .filter(([, value]) => value);
+                      return <li key={`${order.id}-${index}`} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-1">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-plum-900">{item.product_name}</p>
+                          <p className="mt-1 text-xs text-plum-800/60 tabular-nums">{item.quantity} × {formatRupiah(item.unit_price)}</p>
+                          {customizations.length ? <dl className="mt-2 space-y-1 text-xs text-plum-800/60">{customizations.map(([label, value]) => <div key={label}><dt className="inline">{label}: </dt><dd className="inline">{value}</dd></div>)}</dl> : null}
+                          {item.note ? <p className="mt-2 text-xs text-plum-800/60">Catatan produk: {item.note}</p> : null}
+                        </div>
+                        <span className="shrink-0 text-sm font-semibold text-plum-900 tabular-nums">{formatRupiah(item.line_total)}</span>
+                      </li>;
+                    })}
+                  </ul>
+                </div>
 
-              <div className="rounded-2xl bg-pastel-bg p-4">
-                <h2 className="text-sm font-bold text-plum-900">Pembayaran & pengiriman</h2>
-                <dl className="mt-3 space-y-3 text-xs">
-                  <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Metode pembayaran</dt><dd className="text-right font-semibold">{paymentMethods[order.payment_method] ?? order.payment_method}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Status pembayaran</dt><dd data-history-payment-status data-status={order.payment_status} className={`text-right font-semibold ${order.payment_status === "paid" ? "text-emerald-800" : order.payment_status === "failed" ? "text-red-800" : order.payment_status === "unpaid" ? "text-amber-800" : "text-plum-800"}`}>{order.payment_status === "paid" ? "Dibayar" : order.payment_status === "failed" ? "Gagal" : order.payment_status === "refunded" ? "Dikembalikan" : "Belum dibayar"}</dd></div>
-                  {order.payment_status === "unpaid" ? <div><PaymentStatusCheckButton orderNumber={order.order_number} orderId={order.id} /></div> : null}
-                  <div><dt className="text-plum-800/60">Alamat</dt><dd className="mt-1 font-medium">{[order.delivery_address, order.delivery_city, order.delivery_postal_code].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div>
-                  <div><dt className="text-plum-800/60">Estimasi persiapan</dt><dd className="mt-1 font-medium">Pre-order 3–5 hari</dd></div>
-                  {order.notes ? <div><dt className="text-plum-800/60">Catatan pesanan</dt><dd className="mt-1 font-medium">{order.notes}</dd></div> : null}
+                <dl className="space-y-1.5 border-t border-plum-100 pt-3 text-xs tabular-nums">
+                  <div className="flex justify-between gap-4"><dt className="text-plum-800/60">Subtotal</dt><dd>{formatRupiah(order.subtotal)}</dd></div>
+                  {order.discount_amount > 0 ? <div className="flex justify-between gap-4"><dt className="text-plum-800/60">Diskon</dt><dd>−{formatRupiah(order.discount_amount)}</dd></div> : null}
+                  <div className="flex justify-between gap-4 pt-1 text-sm font-bold text-plum-900"><dt>Total pembayaran</dt><dd>{formatRupiah(order.total_amount)}</dd></div>
                 </dl>
               </div>
-            </div>
 
-            <dl className="ml-auto max-w-xs space-y-1 border-t border-plum-100 pt-3 text-xs">
-              <div className="flex justify-between gap-4"><dt className="text-plum-800/60">Subtotal</dt><dd>{formatRupiah(order.subtotal)}</dd></div>
-              {order.discount_amount > 0 ? <div className="flex justify-between gap-4"><dt className="text-plum-800/60">Diskon</dt><dd>−{formatRupiah(order.discount_amount)}</dd></div> : null}
-              <div className="flex justify-between gap-4 pt-1 text-sm font-bold text-plum-900"><dt>Total pembayaran</dt><dd>{formatRupiah(order.total_amount)}</dd></div>
-            </dl>
+              <div className="space-y-4">
+                <div className="rounded-xl bg-pastel-bg p-4">
+                  <h2 className="text-sm font-bold text-plum-900">Pembayaran & pengiriman</h2>
+                  <dl className="mt-3 space-y-2.5 text-xs">
+                    <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Metode pembayaran</dt><dd className="text-right font-semibold">{paymentMethods[order.payment_method] ?? order.payment_method}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Status pembayaran</dt><dd data-history-payment-status data-status={order.payment_status} className={`text-right font-semibold ${order.payment_status === "paid" ? "text-emerald-800" : order.payment_status === "failed" ? "text-red-800" : order.payment_status === "unpaid" ? "text-amber-800" : "text-plum-800"}`}>{order.payment_status === "paid" ? "Dibayar" : order.payment_status === "failed" ? "Gagal" : order.payment_status === "refunded" ? "Dikembalikan" : "Belum dibayar"}</dd></div>
+                    {order.payment_status === "unpaid" ? <div><PaymentStatusCheckButton orderNumber={order.order_number} orderId={order.id} /></div> : null}
+                    <div><dt className="text-plum-800/60">Alamat</dt><dd className="mt-0.5 font-medium">{[order.delivery_address, order.delivery_city, order.delivery_postal_code].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div>
+                    <div><dt className="text-plum-800/60">Estimasi persiapan</dt><dd className="mt-0.5 font-medium">Pre-order 3–5 hari</dd></div>
+                    {order.notes ? <div><dt className="text-plum-800/60">Catatan pesanan</dt><dd className="mt-0.5 font-medium">{order.notes}</dd></div> : null}
+                  </dl>
+                </div>
+
+                <div className="rounded-xl bg-pastel-bg p-4">
+                  <h2 className="text-sm font-bold text-plum-900">Timeline pesanan</h2>
+                  <ol className="mt-3 space-y-2.5">
+                    {statusTimeline(order).map((entry, index) => <li key={`${entry.status}-${entry.changed_at}`} className="flex gap-3">
+                      <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${index === statusTimeline(order).length - 1 ? "bg-plum-600" : "bg-plum-300"}`} />
+                      <div><p className="text-xs font-semibold text-plum-900">{statusTimelineLabels[entry.status] ?? entry.status}</p><p className="mt-0.5 text-[10px] text-plum-800/60">{new Date(entry.changed_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB</p></div>
+                    </li>)}
+                  </ol>
+                </div>
+              </div>
+            </div>
             </details>
             </MotionReveal>
           </li>

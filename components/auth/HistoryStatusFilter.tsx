@@ -54,7 +54,7 @@ export function HistoryStatusFilter({ initialStatus, initialCount }: { initialSt
             : row.status === "completed" ? "Selesai"
             : row.status === "cancelled" ? "Dibatalkan"
             : row.status.replaceAll("_", " ");
-          statusBadge.className = `rounded-full px-3 py-1.5 text-xs font-semibold ${row.status === "cancelled" ? "bg-red-100 text-red-900" : row.status === "pending_confirmation" ? "bg-amber-100 text-amber-900" : "bg-pastel-pink text-plum-800"}`;
+          statusBadge.className = `rounded-full px-3 py-1.5 text-xs font-semibold ${row.status === "completed" ? "bg-emerald-100 text-emerald-900" : row.status === "cancelled" ? "bg-red-100 text-red-900" : row.status === "pending_confirmation" ? "bg-amber-100 text-amber-900" : "bg-pastel-pink text-plum-800"}`;
         }
       }
     };
@@ -71,7 +71,7 @@ export function HistoryStatusFilter({ initialStatus, initialCount }: { initialSt
 
   return <div className="mb-5 flex flex-wrap items-center gap-2">
     <label htmlFor="history-status" className="text-xs font-semibold text-plum-800">Tampilkan</label>
-    <select id="history-status" value={status} onChange={(event) => change(event.target.value as StatusFilter)} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs">
+    <select id="history-status" value={status} onChange={(event) => change(event.target.value as StatusFilter)} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600">
       <option value="all">Semua pesanan</option>
       <option value="active">Sedang diproses</option>
       <option value="completed">Selesai</option>
