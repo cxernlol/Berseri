@@ -473,6 +473,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       if (reason !== null) showToast("Alasan perubahan status wajib diisi (3-300 karakter).", "error");
       return;
     }
+    const previous = orderOverrides[orderId]?.paymentStatus ?? orders.find((order) => order.id === orderId)?.paymentStatus;
     setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], paymentStatus: status } }));
     setBusyId(orderId);
     showToast("Memperbarui status pembayaran…", "info");
