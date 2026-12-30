@@ -119,7 +119,7 @@ export function OrderTracker({ initialOrderNumber = "" }: { initialOrderNumber?:
       <div className="space-y-2 text-center">
         <h1 className="text-3xl font-bold text-plum-900">Lacak Pesanan & Pengiriman</h1>
         <p className="text-xs text-plum-800/70">
-          Tempel nomor pesanan (contoh: <span className="font-mono font-semibold">KB-20261231-...</span>) untuk melihat status pesanan dan nomor resi pengiriman.
+          Tempel nomor pesanan (contoh: <span className="font-mono font-semibold">KB-20261231-...</span>) atau nomor resi kurir untuk melihat status pengiriman.
         </p>
       </div>
 
@@ -131,8 +131,8 @@ export function OrderTracker({ initialOrderNumber = "" }: { initialOrderNumber?:
               type="text"
               value={orderNumberInput}
               onChange={(event) => setOrderNumberInput(event.target.value)}
-              placeholder="Masukkan nomor pesanan..."
-              aria-label="Nomor pesanan"
+              placeholder="Masukkan nomor pesanan atau resi..."
+              aria-label="Nomor pesanan atau nomor resi"
               className="min-h-11 w-full rounded-xl border border-plum-200 bg-pastel-bg pl-10 pr-4 font-mono text-xs text-plum-900 placeholder:font-sans focus:border-plum-600 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30"
             />
           </div>

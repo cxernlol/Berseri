@@ -268,6 +268,18 @@ export function Navbar({ transparent }: NavbarProps) {
             })}
 
             <Link
+              href="/lacak"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
+                isActive("/lacak") ? "font-bold text-white" : "font-light opacity-80"
+              )}
+            >
+              Lacak Pesanan
+              <LinkPendingIndicator />
+            </Link>
+
+            <Link
               href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 text-center py-2.5 text-xs uppercase tracking-[0.2em] font-medium bg-white text-black hover:bg-neutral-200 transition-colors"
