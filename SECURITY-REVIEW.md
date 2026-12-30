@@ -57,7 +57,7 @@ Update manual `payment_status` dari admin sebelumnya menulis langsung ke tabel `
 ## Validasi
 
 - `bunx tsc --noEmit`: lulus.
-- `bun run lint`: lulus.
+- ESLint pada file yang berubah: lulus; lint menyeluruh belum diverifikasi.
 - `bun run build`: lulus.
 - Migration `20270101000200_security_payment_state.sql` dan `20270101001400_payment_audit_log.sql` sudah dijalankan di Supabase.
 
