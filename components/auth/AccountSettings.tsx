@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Save } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { IconSwap } from "@/components/ui/IconSwap";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function AccountSettings({ username, phone }: { username: string; phone: string }) {
+  const router = useRouter();
   const [name, setName] = useState(username);
   const [phoneNumber, setPhoneNumber] = useState(phone);
   const [newPassword, setNewPassword] = useState("");
@@ -31,6 +33,7 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
     });
     setSavingProfile(false);
     showToast(error ? "Profil gagal diperbarui. Coba lagi." : "Profil berhasil diperbarui.", error ? "error" : "success");
+    if (!error) router.refresh();
   }
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
@@ -61,7 +64,7 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
 
   return (
     <div className="space-y-5">
-      <form onSubmit={saveProfile} className="rounded-3xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
+      <form onSubmit={saveProfile} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
         <div className="mb-4">
           <h2 className="text-lg font-bold text-plum-900">Informasi profil</h2>
           <p className="mt-1 text-xs text-plum-800/60">Perbarui nama pengguna dan nomor telepon.</p>
@@ -82,10 +85,10 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
         </div>
       </form>
 
-      <form onSubmit={savePassword} className="rounded-3xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pastel-pink text-plum-700"><LockKeyhole aria-hidden="true" className="h-5 w-5" /></span>
-          <div><h2 className="text-lg font-bold text-plum-900">Ubah kata sandi</h2><p className="mt-1 text-xs text-plum-800/60">Gunakan minimal 8 karakter.</p></div>
+      <form onSubmit={savePassword} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-plum-900">Ubah kata sandi</h2>
+          <p className="mt-1 text-xs text-plum-800/60">Gunakan minimal 8 karakter.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-xs font-semibold text-plum-800/75">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, ClipboardList, ShoppingCart } from "lucide-react";
+import { BadgeCheck, ClipboardList } from "lucide-react";
 import { AccountSettings } from "@/components/auth/AccountSettings";
 import { DashboardSignOut } from "@/components/auth/DashboardSignOut";
 import { ProfileAvatarEditor } from "@/components/auth/ProfileAvatarEditor";
@@ -17,25 +17,16 @@ export default async function AccountSettingsPage() {
     : null;
 
   return <>
-    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-plum-600">Akun saya</p>
-        <h1 className="mt-1 text-3xl font-bold text-plum-900">Pengaturan akun</h1>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/dashboard/pesanan" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-plum-200 px-4 text-sm font-semibold text-plum-800 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">
-          <ClipboardList aria-hidden="true" className="h-4 w-4" />
-          Riwayat Pesanan
-        </Link>
-        <Link href="/katalog" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-plum-600 px-4 text-sm font-bold text-white transition-colors hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600">
-          <ShoppingCart aria-hidden="true" className="h-4 w-4" />
-          Belanja bunga
-        </Link>
-      </div>
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-3xl font-bold text-plum-900">Pengaturan akun</h1>
+      <Link href="/dashboard/pesanan" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-plum-200 bg-white px-4 text-sm font-semibold text-plum-800 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">
+        <ClipboardList aria-hidden="true" className="h-4 w-4" />
+        Riwayat Pesanan
+      </Link>
     </header>
 
     <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside aria-labelledby="profile-heading" className="rounded-3xl border border-plum-100 bg-white p-5 text-center shadow-sm sm:p-6">
+      <aside aria-labelledby="profile-heading" className="rounded-2xl border border-plum-100 bg-white p-5 text-center sm:p-6">
         <ProfileAvatarEditor username={username} avatarPath={avatarPath} fallbackUrl={fallbackAvatarUrl} />
         <h2 id="profile-heading" className="mt-4 break-words text-lg font-bold text-plum-900">@{username}</h2>
         <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
