@@ -161,7 +161,7 @@ export function ProductCard({ product }: ProductCardProps) {
                     ? "bg-emerald-600 text-white"
                     : "bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white"
                 }`}
-                aria-label={justAdded ? `${product.nama} ditambahkan ke keranjang` : `Tambah ${product.nama} ke keranjang`}
+                aria-label={justAdded ? `Tambah ${product.nama} lagi ke keranjang (sudah ditambahkan)` : `Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"
               >
                 {justAdded ? <Check className="w-4 h-4" /> : <ShoppingCart className="w-4 h-4" />}
