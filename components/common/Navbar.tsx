@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
+import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut, Truck, Loader2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language/LanguageProvider";
@@ -25,6 +25,7 @@ export function Navbar({ transparent }: NavbarProps) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   // Jika transparent tidak di-pass, otomatis transparan hanya di homepage "/"
@@ -56,7 +57,10 @@ export function Navbar({ transparent }: NavbarProps) {
   }, [accountMenuOpen]);
 
   async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     await createSupabaseBrowserClient().auth.signOut();
+    setSigningOut(false);
     setAccountMenuOpen(false);
     router.replace("/");
     router.refresh();
@@ -187,9 +191,13 @@ export function Navbar({ transparent }: NavbarProps) {
                   <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
                   </Link>
+                  <Link href="/lacak" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <Truck className="h-4 w-4 text-plum-600" aria-hidden="true" />Lacak Pesanan
+                  </Link>
                   <div className="my-1 border-t border-plum-100" />
-                  <button type="button" role="menuitem" onClick={signOut} className="flex w-full items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
-                    <LogOut className="h-4 w-4" aria-hidden="true" />Logout
+                  <button type="button" role="menuitem" disabled={signingOut} onClick={signOut} className="flex w-full cursor-pointer items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-all hover:bg-red-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
+                    {signingOut ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogOut className="h-4 w-4" aria-hidden="true" />}
+                    <span>{signingOut ? "Keluar…" : "Logout"}</span>
                   </button>
                 </div>
               ) : null}

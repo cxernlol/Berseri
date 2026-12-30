@@ -79,7 +79,10 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
     <RealtimeOrderSync />
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 id="purchase-history-heading" className="text-3xl font-bold text-plum-900">Riwayat Pesanan</h1>
-      <Link href="/dashboard/pengaturan" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Pengaturan akun</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/lacak" className="inline-flex min-h-11 items-center rounded-xl border border-plum-200 bg-white px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Lacak pesanan</Link>
+        <Link href="/dashboard/pengaturan" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Pengaturan akun</Link>
+      </div>
     </header>
 
     <HistoryStatusFilter initialStatus={statusFilter as "all" | "active" | "completed" | "cancelled"} initialCount={initialCount} />

@@ -67,10 +67,26 @@
 }
 
 .ui-press {
-  transition: scale 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  transition: scale 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    transition-property: scale, background-color, color, border-color, box-shadow, opacity;
+    transition-duration: 140ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover,
+    [role="button"]:not([aria-disabled="true"]):hover {
+      scale: 1.015;
+    }
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
   .ui-press:active:not(:focus-visible) {
     scale: 0.97;
   }
