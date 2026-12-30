@@ -39,7 +39,7 @@ export function HistoryStatusFilter({ initialStatus, initialCount }: { initialSt
       if (card) {
         card.dataset.historyStatus = row.status;
         if (row.payment_status) card.dataset.historyPaymentStatus = row.payment_status;
-        applyDOM(status);
+        setCount(applyDOM(status));
         const paymentBadge = card.querySelector<HTMLElement>("[data-history-payment-status]");
         if (paymentBadge && row.payment_status) {
           paymentBadge.dataset.status = row.payment_status;
