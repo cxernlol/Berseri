@@ -23,6 +23,9 @@ export async function GET(request: Request) {
   const history = [...(order.status_history ?? [])].sort(
     (left, right) => new Date(left.changed_at).getTime() - new Date(right.changed_at).getTime()
   );
+  if (!history.some((entry) => entry.status === "pending_confirmation")) {
+    history.unshift({ status: "pending_confirmation", changed_at: order.created_at });
+  }
   if (!history.some((entry) => entry.status === order.status)) {
     history.push({ status: order.status, changed_at: order.created_at });
   }
