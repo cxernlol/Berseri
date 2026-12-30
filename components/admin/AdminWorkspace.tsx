@@ -468,12 +468,11 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   async function changePaymentStatus(orderId: string, status: "unpaid" | "paid") {
-    const reason = window.prompt("Alasan perubahan status pembayaran (min. 3 karakter):", status === "paid" ? "Verifikasi transfer manual" : "Koreksi status pembayaran");
-    if (!reason || reason.trim().length < 3) {
-      if (reason !== null) showToast("Alasan perubahan status wajib diisi (min. 3 karakter).", "error");
+    const reason = window.prompt("Alasan perubahan status pembayaran (3-300 karakter):", status === "paid" ? "Verifikasi transfer manual" : "Koreksi status pembayaran");
+    if (!reason || reason.trim().length < 3 || reason.trim().length > 300) {
+      if (reason !== null) showToast("Alasan perubahan status wajib diisi (3-300 karakter).", "error");
       return;
     }
-    const previous = orderOverrides[orderId]?.paymentStatus ?? orders.find((order) => order.id === orderId)?.paymentStatus;
     setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], paymentStatus: status } }));
     setBusyId(orderId);
     showToast("Memperbarui status pembayaran…", "info");
