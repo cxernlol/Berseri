@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut } from "lucide-react";
+import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut, Truck } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language/LanguageProvider";
@@ -186,6 +186,9 @@ export function Navbar({ transparent }: NavbarProps) {
                   </Link>
                   <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
+                  </Link>
+                  <Link href="/lacak" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <Truck className="h-4 w-4 text-plum-600" aria-hidden="true" />Lacak Pesanan
                   </Link>
                   <div className="my-1 border-t border-plum-100" />
                   <button type="button" role="menuitem" onClick={signOut} className="flex w-full items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
