@@ -58,7 +58,7 @@ export function Navbar({ transparent }: NavbarProps) {
   async function signOut() {
     await createSupabaseBrowserClient().auth.signOut();
     setAccountMenuOpen(false);
-    router.replace("/masuk");
+    router.replace("/");
     router.refresh();
   }
 
