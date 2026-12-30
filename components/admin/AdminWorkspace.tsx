@@ -146,7 +146,12 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [orderSearch, setOrderSearch] = useState(orderQuery);
   const [orderStatusFilter, setOrderStatusFilter] = useState(orderStatus);
   const [orderPaymentFilter, setOrderPaymentFilter] = useState(orderPayment);
+  const [liveOrderPage, setLiveOrderPage] = useState(orderPage);
+  const [loadingOrders, setLoadingOrders] = useState(false);
   const orderSearchInitialized = useRef(false);
+  const orderAbortRef = useRef<AbortController | null>(null);
+  const orderFiltersRef = useRef({ q: orderQuery, status: orderStatus, payment: orderPayment, page: orderPage?.page ?? 1 });
+  orderFiltersRef.current = { q: orderSearch, status: orderStatusFilter, payment: orderPaymentFilter, page: liveOrderPage?.page ?? 1 };
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState<"all" | "admins" | "users">("all");
   const [customerOverrides, setCustomerOverrides] = useState<Record<string, Partial<AdminCustomer>>>({});
@@ -213,13 +218,32 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     window.requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("select:not([disabled]), button:not([disabled])")?.focus());
   }, [customerToChangeRole, deleteTargetId]);
 
-  function navigateOrders(q: string, status: string, payment: string) {
+  async function fetchOrders(q: string, status: string, payment: string, page = 1, syncUrl = true) {
+    orderAbortRef.current?.abort();
+    const controller = new AbortController();
+    orderAbortRef.current = controller;
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (status !== "all") params.set("status", status);
     if (payment !== "all") params.set("payment", payment);
+    if (page > 1) params.set("page", String(page));
     const qs = params.toString();
-    router.replace(qs ? `/admin/pesanan?${qs}` : "/admin/pesanan", { scroll: false });
+    if (syncUrl) {
+      window.history.replaceState(null, "", qs ? `/admin/pesanan?${qs}` : "/admin/pesanan");
+    }
+    setLoadingOrders(true);
+    try {
+      const res = await fetch(`/api/admin/orders${qs ? `?${qs}` : ""}`, { signal: controller.signal });
+      if (!res.ok) return;
+      const data = (await res.json()) as { orders: AdminOrder[]; count: number; page: number; pageSize: number };
+      setLiveOrderPage(data);
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        showToast("Gagal memuat pesanan.", "error");
+      }
+    } finally {
+      if (orderAbortRef.current === controller) setLoadingOrders(false);
+    }
   }
 
   useEffect(() => {
@@ -229,7 +253,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       return;
     }
     const timer = setTimeout(() => {
-      navigateOrders(orderSearch, orderStatusFilter, orderPaymentFilter);
+      void fetchOrders(orderSearch, orderStatusFilter, orderPaymentFilter, 1);
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,6 +274,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
               ...(row.payment_status ? { paymentStatus: row.payment_status } : {}),
             },
           }));
+        }
+        if (view === "orders") {
+          const current = orderFiltersRef.current;
+          void fetchOrders(current.q, current.status, current.payment, current.page, false);
         }
         // Keep overview metrics, charts, and sidebar counts in sync with order changes.
         router.refresh();
@@ -523,21 +551,16 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   async function removeProduct(product: AdminProduct) {
     if (!product.id) return;
     setBusyId(product.id);
-    setDeletedProductIds((current) => new Set(current).add(product.id!));
     showToast("Menghapus produk…", "info");
     const result = await deleteProduct(product.id);
     setBusyId(null);
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) {
+      setDeletedProductIds((current) => new Set(current).add(product.id!));
       closeDeleteDialog();
       router.refresh();
     } else {
       setDialogError(result.message);
-      setDeletedProductIds((current) => {
-        const next = new Set(current);
-        next.delete(product.id!);
-        return next;
-      });
       deleteHoldCompleted.current = false;
       deleteHoldStartedAt.current = 0;
       setDeleteHoldProgress(0);
@@ -558,24 +581,19 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
   async function deleteCustomer(customer: AdminCustomer) {
     setBusyId(customer.id);
-    setDeletedCustomerIds((current) => new Set(current).add(customer.id));
     showToast("Menghapus akun…", "info");
     const result = await deleteCustomerAccount(customer.id);
     setBusyId(null);
     showToast(result.message, result.success ? "success" : "error");
     if (result.success) {
+      setDeletedCustomerIds((current) => new Set(current).add(customer.id));
       closeDeleteDialog();
       router.refresh();
     } else {
       setDialogError(result.message);
-      roleHoldCompleted.current = false;
-      roleHoldStartedAt.current = 0;
-      setRoleHoldProgress(0);
-      setDeletedCustomerIds((current) => {
-        const next = new Set(current);
-        next.delete(customer.id);
-        return next;
-      });
+      deleteHoldCompleted.current = false;
+      deleteHoldStartedAt.current = 0;
+      setDeleteHoldProgress(0);
     }
   }
 
@@ -700,7 +718,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     const matchesRole = customerFilter === "all" || (customerFilter === "admins" ? customer.isAdmin : !customer.isAdmin);
     return matchesSearch && matchesRole;
   });
-  const effectiveOrders = orders.map((order) => ({ ...order, ...orderOverrides[order.id] }));
+  const activeOrders = view === "orders" && liveOrderPage ? liveOrderPage.orders : orders;
+  const effectiveOrders = activeOrders.map((order) => ({ ...order, ...orderOverrides[order.id] }));
   const effectiveProducts = [
     ...(pendingProduct ? [pendingProduct] : []),
     ...products
@@ -752,11 +771,18 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </> : null}
 
       {view === "orders" ? <section id="pesanan" aria-labelledby="orders-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5"><h2 id="orders-title" className="text-lg font-bold">Pesanan</h2><p className="mt-1 text-xs text-plum-800/60">{orderPage?.count ?? visibleOrders.length} pesanan ditemukan</p></div>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div>
+            <h2 id="orders-title" className="text-lg font-bold">Pesanan</h2>
+            <p className="mt-1 text-xs text-plum-800/60">
+              {loadingOrders ? "Memuat pesanan…" : `${liveOrderPage?.count ?? visibleOrders.length} pesanan ditemukan`}
+            </p>
+          </div>
+        </div>
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            navigateOrders(orderSearch, orderStatusFilter, orderPaymentFilter);
+            void fetchOrders(orderSearch, orderStatusFilter, orderPaymentFilter, 1);
           }}
           className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]"
         >
@@ -819,10 +845,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             ))}
           </div>
         )}
-        {orderPage ? <nav aria-label="Pagination pesanan" className="mt-5 flex items-center justify-between gap-3 border-t border-plum-100 pt-4 text-xs font-semibold">
-          {orderPage.page > 1 ? <Link href={`/admin/pesanan?${new URLSearchParams({ q: orderQuery, status: orderStatus, payment: orderPayment, page: String(orderPage.page - 1) })}`} className="rounded-xl border border-plum-200 px-4 py-2.5">Sebelumnya</Link> : <span />}
-          <span>Halaman {orderPage.page} / {Math.max(1, Math.ceil(orderPage.count / orderPage.pageSize))}</span>
-          {orderPage.page < Math.ceil(orderPage.count / orderPage.pageSize) ? <Link href={`/admin/pesanan?${new URLSearchParams({ q: orderQuery, status: orderStatus, payment: orderPayment, page: String(orderPage.page + 1) })}`} className="rounded-xl border border-plum-200 px-4 py-2.5">Berikutnya</Link> : <span />}
+        {liveOrderPage ? <nav aria-label="Pagination pesanan" className="mt-5 flex items-center justify-between gap-3 border-t border-plum-100 pt-4 text-xs font-semibold">
+          {liveOrderPage.page > 1 ? <button type="button" onClick={() => void fetchOrders(orderSearch, orderStatusFilter, orderPaymentFilter, liveOrderPage.page - 1)} className="rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 cursor-pointer">Sebelumnya</button> : <span />}
+          <span>Halaman {liveOrderPage.page} / {Math.max(1, Math.ceil(liveOrderPage.count / liveOrderPage.pageSize))}</span>
+          {liveOrderPage.page < Math.ceil(liveOrderPage.count / liveOrderPage.pageSize) ? <button type="button" onClick={() => void fetchOrders(orderSearch, orderStatusFilter, orderPaymentFilter, liveOrderPage.page + 1)} className="rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 cursor-pointer">Berikutnya</button> : <span />}
         </nav> : null}
       </section> : null}
 
