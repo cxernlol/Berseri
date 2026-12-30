@@ -242,6 +242,7 @@ export async function updateOrderStatus(id: string, status: string): Promise<Adm
 }
 
 export async function updatePaymentStatus(id: string, status: "unpaid" | "paid", reason: string): Promise<AdminActionResult> {
+  if (typeof reason !== "string") return { success: false, message: "Alasan perubahan status wajib diisi (3-300 karakter)." };
   const trimmedReason = reason.trim();
   if (trimmedReason.length < 3 || trimmedReason.length > 300) {
     return { success: false, message: "Alasan perubahan status wajib diisi (3-300 karakter)." };
