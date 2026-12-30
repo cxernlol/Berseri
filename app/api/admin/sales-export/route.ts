@@ -71,7 +71,7 @@ export async function GET(request: Request) {
     ]));
     rowCount += rows.length;
     if (rowCount > 50000) {
-      return new Response(JSON.stringify({ error: "Laporan terlalu besar. Batasi periode tanggal." }), {
+      return new Response(JSON.stringify({ error: english ? "The report is too large. Narrow the date range." : "Laporan terlalu besar. Batasi periode tanggal." }), {
         status: 413,
         headers: { "Content-Type": "application/json" },
       });
