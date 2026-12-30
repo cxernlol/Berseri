@@ -143,10 +143,16 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [dialogError, setDialogError] = useState("");
   const [productFormError, setProductFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [orderSearch, setOrderSearch] = useState(orderQuery);
+  const [orderStatusFilter, setOrderStatusFilter] = useState(orderStatus);
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState(orderPayment);
+  const orderSearchInitialized = useRef(false);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState<"all" | "admins" | "users">("all");
   const [customerOverrides, setCustomerOverrides] = useState<Record<string, Partial<AdminCustomer>>>({});
   const [deletedCustomerIds, setDeletedCustomerIds] = useState<Set<string>>(new Set());
+  const customersRef = useRef(customers);
+  customersRef.current = customers;
   const [customerToDelete, setCustomerToDelete] = useState<AdminCustomer | null>(null);
   const [productToDelete, setProductToDelete] = useState<AdminProduct | null>(null);
   const deleteTargetId = customerToDelete?.id ?? productToDelete?.id;
@@ -207,28 +213,46 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     window.requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("select:not([disabled]), button:not([disabled])")?.focus());
   }, [customerToChangeRole, deleteTargetId]);
 
+  function navigateOrders(q: string, status: string, payment: string) {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (status !== "all") params.set("status", status);
+    if (payment !== "all") params.set("payment", payment);
+    const qs = params.toString();
+    router.replace(qs ? `/admin/pesanan?${qs}` : "/admin/pesanan", { scroll: false });
+  }
+
+  useEffect(() => {
+    if (view !== "orders") return;
+    if (!orderSearchInitialized.current) {
+      orderSearchInitialized.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      navigateOrders(orderSearch, orderStatusFilter, orderPaymentFilter);
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderSearch, orderStatusFilter, orderPaymentFilter, view]);
+
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
     const channel = supabase.channel("admin-order-product-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { id?: string; status?: string; payment_status?: AdminOrder["paymentStatus"] };
         if (!row.id) return;
-        if (payload.eventType === "INSERT") {
-          router.refresh();
-          return;
+        if (payload.eventType === "UPDATE") {
+          setOrderOverrides((current) => ({
+            ...current,
+            [row.id!]: {
+              ...current[row.id!],
+              ...(row.status ? { status: row.status } : {}),
+              ...(row.payment_status ? { paymentStatus: row.payment_status } : {}),
+            },
+          }));
         }
-        if (payload.eventType === "DELETE") {
-          router.refresh();
-          return;
-        }
-        setOrderOverrides((current) => ({
-          ...current,
-          [row.id!]: {
-            ...current[row.id!],
-            ...(row.status ? { status: row.status } : {}),
-            ...(row.payment_status ? { paymentStatus: row.payment_status } : {}),
-          },
-        }));
+        // Keep overview metrics, charts, and sidebar counts in sync with order changes.
+        router.refresh();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "customers" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { auth_user_id?: string; full_name?: string; email?: string | null; phone?: string | null };
@@ -258,7 +282,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           router.refresh();
           return;
         }
-        const customer = customers.find((item) => item.email?.toLowerCase() === row.email?.toLowerCase());
+        const customer = customersRef.current.find((item) => item.email?.toLowerCase() === row.email?.toLowerCase());
         if (!customer) return;
         setCustomerOverrides((current) => ({
           ...current,
@@ -289,7 +313,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [router, customers]);
+  }, [router]);
 
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -729,11 +753,36 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
 
       {view === "orders" ? <section id="pesanan" aria-labelledby="orders-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5"><h2 id="orders-title" className="text-lg font-bold">Pesanan</h2><p className="mt-1 text-xs text-plum-800/60">{orderPage?.count ?? visibleOrders.length} pesanan ditemukan</p></div>
-        <form action="/admin/pesanan" method="get" className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]">
-          <input name="q" defaultValue={orderQuery} placeholder="Cari nomor, nama, telepon, email" className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" />
-          <select name="status" defaultValue={orderStatus} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs"><option value="all">Semua status</option>{Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <select name="payment" defaultValue={orderPayment} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs"><option value="all">Semua pembayaran</option>{Object.entries(paymentStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <button type="submit" className="min-h-10 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700">Cari</button>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            navigateOrders(orderSearch, orderStatusFilter, orderPaymentFilter);
+          }}
+          className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]"
+        >
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" />
+            <input
+              name="q"
+              value={orderSearch}
+              onChange={(event) => setOrderSearch(event.target.value)}
+              placeholder="Cari nomor, nama, telepon, email"
+              className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-8 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200"
+            />
+            {orderSearch ? (
+              <button
+                type="button"
+                aria-label="Hapus pencarian pesanan"
+                onClick={() => setOrderSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-6 w-6 place-items-center rounded-full text-plum-700 hover:bg-plum-100 cursor-pointer"
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
+          <select name="status" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value)} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs focus:border-plum-500 focus:outline-none focus:ring-2 focus:ring-plum-200"><option value="all">Semua status</option>{Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <select name="payment" value={orderPaymentFilter} onChange={(event) => setOrderPaymentFilter(event.target.value)} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs focus:border-plum-500 focus:outline-none focus:ring-2 focus:ring-plum-200"><option value="all">Semua pembayaran</option>{Object.entries(paymentStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <button type="submit" className="min-h-10 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700 cursor-pointer">Cari</button>
         </form>
         {effectiveOrders.length === 0 ? <EmptyState text={orderQuery || orderStatus !== "all" || orderPayment !== "all" ? "Tidak ada pesanan yang cocok." : "Belum ada pesanan tersimpan."} /> : (
           <div className="space-y-3">
@@ -825,20 +874,35 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
               <p className="mt-1 text-xs text-plum-800/75">{canManageRoles ? "Admin utama dan developer dapat mengelola akses admin. Akun yang dilindungi tidak dapat dihapus." : "Admin dapat menghapus akun pelanggan, tetapi tidak dapat mengubah role admin lain."}</p>
             </div>
             <label className="relative block w-full sm:max-w-xs">
-              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" />
-              <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-500" />
+              <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Cari nama, email, telepon" className="min-h-10 w-full rounded-xl border border-plum-200 bg-white pl-9 pr-8 text-xs outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200" />
+              {customerSearch ? (
+                <button
+                  type="button"
+                  aria-label="Hapus pencarian pengguna"
+                  onClick={() => setCustomerSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 grid h-6 w-6 place-items-center rounded-full text-plum-700 hover:bg-plum-100 cursor-pointer"
+                >
+                  ×
+                </button>
+              ) : null}
             </label>
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter pelanggan berdasarkan role">
-            {(["all", "admins", "users"] as const).map((filter) => {
-              const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
-              return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => setCustomerFilter(filter)} className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter pelanggan berdasarkan role">
+              {(["all", "admins", "users"] as const).map((filter) => {
+                const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
+                return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => setCustomerFilter(filter)} className={`min-h-10 cursor-pointer rounded-xl border px-3.5 text-xs font-semibold transition-colors ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
+              })}
+            </div>
+            <p className="text-xs font-medium text-plum-800/70 tabular-nums">
+              {visibleCustomers.length} dari {effectiveCustomers.length} pengguna
+            </p>
           </div>
         </div>
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-212.5 text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id}><td data-label="Nama" className="px-3 py-3 font-semibold text-plum-950">{customer.name}</td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="font-bold text-plum-900">Admin utama</span> : customer.isAdmin ? <span className="font-semibold text-plum-800">Admin</span> : <span className="text-plum-800">Pengguna</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
-              {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-plum-200 text-plum-800 hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
-              {!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-red-300 text-red-800 hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-212.5 text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{visibleCustomers.map((customer) => <tr key={customer.id} className="transition-colors hover:bg-pastel-bg/60"><td data-label="Nama" className="px-3 py-3"><div className="flex items-center gap-2.5"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel-pink text-[11px] font-bold text-plum-800">{customer.name.trim().charAt(0).toUpperCase() || "?"}</span><span className="font-semibold text-plum-950">{customer.name}</span></div></td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="inline-block rounded-full bg-plum-900 px-2.5 py-1 text-[10px] font-bold text-white">Admin utama</span> : customer.isAdmin ? <span className="inline-block rounded-full bg-pastel-pink px-2.5 py-1 text-[10px] font-bold text-plum-800">Admin</span> : <span className="inline-block rounded-full border border-plum-200 bg-pastel-bg px-2.5 py-1 text-[10px] font-semibold text-plum-800/80">Pengguna</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900 tabular-nums">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 font-semibold text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900 tabular-nums">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
+              {canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
+              {!customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-red-200 bg-white text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
             </div></td></tr>)}</tbody></table></div>}
       </section> : null}
 
