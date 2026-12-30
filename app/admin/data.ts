@@ -96,6 +96,7 @@ export async function loadAdminOrdersPage(options: {
       const { data: customers, error: customerError } = await db.from("customers")
         .select("id")
         .or(`full_name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`)
+        .order("id")
         .range(customerOffset, customerOffset + 999);
       if (customerError) throw customerError;
       customerIds.push(...(customers ?? []).map((customer) => customer.id));
