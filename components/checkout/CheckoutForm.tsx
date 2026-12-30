@@ -998,7 +998,7 @@ export function CheckoutForm() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="delivery-city" className="block text-xs font-bold text-plum-900 mb-1">
-                    Kota / Area *
+                    {language === "en" ? "City / Area *" : "Kota / Area *"}
                   </label>
                   <div className="relative">
                     <button
