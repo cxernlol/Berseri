@@ -2,7 +2,6 @@ import "server-only";
 import { getAdminDb } from "@/lib/auth/admin";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 
-import { connection } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { jakartaDay } from "@/lib/sales-report-filters";
@@ -200,7 +199,6 @@ async function loadTrend(db: Awaited<ReturnType<typeof getAdminDb>>, from: Date,
 }
 
 export async function loadAdminOverview() {
-  await connection();
   const db = await getAdminDb();
   const now = new Date();
   const tomorrow = new Date(`${jakartaDay(now)}T00:00:00Z`);

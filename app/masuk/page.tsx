@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getPostLoginDestination } from "@/app/auth/actions";
 
 export default function LoginPage() {
   return (
@@ -47,12 +48,19 @@ function LoginForm() {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setPending(false);
     if (error) return setError("Email atau kata sandi tidak valid.");
-    const { error: loginError } = await supabase.from("user_logins").insert({
+    void supabase.from("user_logins").insert({
       user_id: data.user.id,
       provider: "email",
+    }).then(({ error }) => {
+      if (error) console.error("Failed to record login history");
     });
-    if (loginError) console.error("Failed to record login history");
-    router.replace(returnTo);
+    let destination = returnTo;
+    try {
+      destination = await getPostLoginDestination(returnTo);
+    } catch {
+      destination = returnTo;
+    }
+    router.replace(destination);
     router.refresh();
   }
 

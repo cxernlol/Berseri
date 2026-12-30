@@ -1,6 +1,6 @@
 export default function AdminLoading() {
   return (
-    <section aria-label="Memuat halaman admin" aria-busy="true" className="animate-pulse motion-reduce:animate-none">
+    <section aria-label="Memuat halaman admin" aria-busy="true" className="animate-pulse motion-reduce:animate-none [animation-duration:400ms]">
       <div className="mb-5 space-y-2">
         <div className="h-3 w-24 rounded bg-plum-100" />
         <div className="h-7 w-44 rounded bg-plum-100" />
