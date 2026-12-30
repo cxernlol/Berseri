@@ -540,6 +540,7 @@ export function CheckoutForm() {
   const submittingRef = useRef(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [checkoutError, setCheckoutError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [orderComplete, setOrderComplete] = useState<{
     orderNumber: string;
@@ -727,6 +728,7 @@ export function CheckoutForm() {
         {!orderComplete.paid && !orderComplete.failed && !orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken && (
           <div className="space-y-3 rounded-2xl border border-plum-200 p-4 text-sm">
             <p>Pesanan sudah tersimpan. Jika instruksi belum muncul, coba pembayaran lagi untuk pesanan ini.</p>
+            {paymentError ? <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{paymentError}</p> : null}
             <button type="button" disabled={isSubmitting} onClick={async () => {
               setIsSubmitting(true);
               try { await preparePayment(orderComplete.orderNumber, orderComplete.orderId); }
@@ -791,6 +793,7 @@ export function CheckoutForm() {
   };
 
   const preparePayment = async (orderNumber: string, orderId: string) => {
+    setPaymentError("");
     try {
       const response = await fetch("/api/midtrans/charge", {
         method: "POST",
@@ -810,7 +813,9 @@ export function CheckoutForm() {
       } : previous);
       showToast("Instruksi pembayaran siap.", "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Koneksi pembayaran gagal. Coba lagi.", "error");
+      const message = error instanceof Error ? error.message : "Koneksi pembayaran gagal. Coba lagi.";
+      setPaymentError(message);
+      showToast(message, "error");
     }
   };
 
@@ -871,6 +876,11 @@ export function CheckoutForm() {
       await createOrder();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.";
+      if (/nama/i.test(message)) setFieldErrors((current) => ({ ...current, namaLengkap: "Nama lengkap perlu diperbaiki." }));
+      if (/whatsapp|telepon|phone/i.test(message)) setFieldErrors((current) => ({ ...current, nomorWhatsapp: "Nomor WhatsApp perlu diperbaiki." }));
+      if (/alamat/i.test(message)) setFieldErrors((current) => ({ ...current, alamatLengkap: "Alamat pengiriman perlu diperbaiki." }));
+      if (/email/i.test(message)) setFieldErrors((current) => ({ ...current, email: "Alamat email perlu diperbaiki." }));
+      if (/kode pos/i.test(message)) setFieldErrors((current) => ({ ...current, kodePos: "Kode pos perlu diperbaiki." }));
       setCheckoutError(/stok/i.test(message)
         ? "Stok berubah saat pesanan dibuat. Periksa jumlah produk lalu coba lagi."
         : /alamat|nama|whatsapp|email/i.test(message)
