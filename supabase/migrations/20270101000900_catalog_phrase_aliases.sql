@@ -29,7 +29,7 @@ begin
   loop
     result := regexp_replace(result, '\m' || alias.source || '\M', alias.target, 'g');
   end loop;
-  return regexp_replace(result, '[^a-z0-9]+', ' ', 'g');
+  return btrim(regexp_replace(result, '[^a-z0-9]+', ' ', 'g'));
 end;
 $$;
 
