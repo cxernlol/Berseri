@@ -46,7 +46,6 @@ function LoginForm() {
     setPending(true);
     const supabase = createSupabaseBrowserClient();
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    setPending(false);
     if (error) return setError("Email atau kata sandi tidak valid.");
     void supabase.from("user_logins").insert({
       user_id: data.user.id,
@@ -56,12 +55,12 @@ function LoginForm() {
     });
     let destination = returnTo;
     try {
-      destination = await getPostLoginDestination(returnTo);
+      destination = await getPostLoginDestination(data.user.email ?? "", returnTo);
     } catch {
       destination = returnTo;
     }
+    setPending(false);
     router.replace(destination);
-    router.refresh();
   }
 
   async function signInWithGoogle() {

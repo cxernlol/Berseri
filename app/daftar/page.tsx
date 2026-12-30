@@ -40,13 +40,13 @@ export default function RegisterPage() {
       return setError("Pendaftaran tidak dapat diproses. Jika akun sudah terdaftar, silakan masuk atau reset kata sandi.");
     }
     if (data.session && data.user) {
-      const { error: loginError } = await supabase.from("user_logins").insert({
+      void supabase.from("user_logins").insert({
         user_id: data.user.id,
         provider: "email",
+      }).then(({ error }) => {
+        if (error) console.error("Failed to record login history");
       });
-      if (loginError) console.error("Failed to record login history");
       router.replace("/dashboard");
-      router.refresh();
     } else {
       setMessage("Periksa email Anda untuk mengonfirmasi akun.");
     }
