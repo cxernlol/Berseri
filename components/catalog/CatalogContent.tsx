@@ -57,20 +57,8 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
     }, 180);
     return () => {
       window.clearTimeout(timeout);
-      controller.abort();
     };
   }, [queryInput]);
-
-  useEffect(() => {
-    setQueryInput(initialQuery);
-    setQuery(initialQuery);
-    setSelectedCategory(initialCategory);
-    setSortBy(initialSort);
-    setPricePreset(initialPrice);
-    setProducts(initialProducts);
-    setCount(initialCount);
-    setPage(initialPage);
-  }, [initialQuery, initialCategory, initialSort, initialPrice, initialProducts, initialCount, initialPage]);
 
   const handleResetFilter = () => {
     setQueryInput("");

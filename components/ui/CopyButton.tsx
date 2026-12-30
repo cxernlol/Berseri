@@ -33,7 +33,7 @@ export function CopyButton({ value, label, successLabel = "Disalin" }: { value: 
     }
     setCopied(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = window.setTimeout(() => setCopied(false), 1200);
+    timeoutRef.current = setTimeout(() => setCopied(false), 1200);
   }
 
   useEffect(() => () => {

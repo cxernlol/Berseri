@@ -62,5 +62,5 @@ async function CatalogProducts({ searchParams }: { searchParams: Promise<Search>
     const redirectParams = new URLSearchParams({ q, kategori: category, harga: ["100-175","150-225","200-350"].includes(harga) ? harga : "all", urut: sort, page: String(totalPages) });
     redirect(`/katalog?${redirectParams}`);
   }
-  return <CatalogContent initialProducts={result.products} initialCount={result.count} initialPage={result.page} initialQuery={q} initialCategory={category} initialPrice={["100-175","150-225","200-350"].includes(harga) ? harga : "all"} initialSort={["terlaris", "termurah", "termahal", "rating"].includes(sort) ? sort as "terlaris" | "termurah" | "termahal" | "rating" : "terlaris"} />;
+  return <CatalogContent key={`${q}|${category}|${harga}|${sort}|${result.page}`} initialProducts={result.products} initialCount={result.count} initialPage={result.page} initialQuery={q} initialCategory={category} initialPrice={["100-175","150-225","200-350"].includes(harga) ? harga : "all"} initialSort={["terlaris", "termurah", "termahal", "rating"].includes(sort) ? sort as "terlaris" | "termurah" | "termahal" | "rating" : "terlaris"} />;
 }
