@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { getAdminDb } from "@/lib/auth/admin";
+import { getAdminContext, getAdminDb } from "@/lib/auth/admin";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -241,10 +241,19 @@ export async function updateOrderStatus(id: string, status: string): Promise<Adm
   }
 }
 
-export async function updatePaymentStatus(id: string, status: "unpaid" | "paid"): Promise<AdminActionResult> {
+export async function updatePaymentStatus(id: string, status: "unpaid" | "paid", reason: string): Promise<AdminActionResult> {
+  const trimmedReason = reason.trim();
+  if (trimmedReason.length < 3 || trimmedReason.length > 300) {
+    return { success: false, message: "Alasan perubahan status wajib diisi (3-300 karakter)." };
+  }
   try {
-    const db = await getAdminDb();
-    const { error } = await db.rpc("admin_update_payment_status", { p_order_id: id, p_status: status });
+    const { db, email } = await getAdminContext();
+    const { error } = await db.rpc("admin_update_payment_status", {
+      p_order_id: id,
+      p_status: status,
+      p_admin_email: email,
+      p_reason: trimmedReason,
+    });
     if (error) return { success: false, message: "Status pembayaran gagal diperbarui." };
     if (status === "paid") await sendOrderInvoice(id);
     revalidatePath("/admin");

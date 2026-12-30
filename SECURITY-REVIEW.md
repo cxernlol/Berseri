@@ -31,7 +31,7 @@ Guest checkout tetap menyimpan email form untuk catatan admin, tetapi belum mene
 Update manual `payment_status` dari admin sebelumnya menulis langsung ke tabel `orders` tanpa row lock, validasi transisi, maupun konfirmasi pesanan pending yang biasa dijalankan oleh RPC Midtrans.
 
 ### Perbaikan
-- `app/admin/actions.ts` kini memanggil RPC `admin_update_payment_status` yang mengunci baris pesanan dengan `FOR UPDATE`.
+- `app/admin/actions.ts` kini memanggil RPC `admin_update_payment_status` yang mengunci baris pesanan dengan `FOR UPDATE`, serta mencatat `admin_email`, `previous_status`, `next_status`, dan `reason` (3–300 karakter) ke tabel `payment_status_audit_logs` (`supabase/migrations/20270101001400_payment_audit_log.sql`).
 - Transisi yang diizinkan dibatasi:
   - `unpaid` atau `failed` boleh diubah menjadi `paid`.
   - `paid` hanya boleh dikembalikan ke `unpaid` saat status pesanan masih `pending_confirmation` (ditolak untuk `confirmed`, `preparing`, `completed`, dan `cancelled`).
@@ -59,9 +59,8 @@ Update manual `payment_status` dari admin sebelumnya menulis langsung ke tabel `
 - `bunx tsc --noEmit`: lulus.
 - `bun run lint`: lulus.
 - `bun run build`: lulus.
-- Migration `20270101000200_security_payment_state.sql` sudah dijalankan di Supabase (`Success. No rows returned`).
+- Migration `20270101000200_security_payment_state.sql` dan `20270101001400_payment_audit_log.sql` sudah dijalankan di Supabase.
 
 ## Risiko tersisa
 
 - Guest checkout belum menerima invoice email selama belum ada verifikasi email guest; antrean pending guest sebelumnya sudah dihapus dan email yang terlanjur terkirim tidak dapat ditarik kembali.
-- Override manual `payment_status` oleh admin belum mencatat audit reason maupun audit log terpisah.
