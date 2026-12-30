@@ -34,7 +34,7 @@ Update manual `payment_status` dari admin sebelumnya menulis langsung ke tabel `
 - `app/admin/actions.ts` kini memanggil RPC `admin_update_payment_status` yang mengunci baris pesanan dengan `FOR UPDATE`, serta mencatat `admin_email`, `previous_status`, `next_status`, dan `reason` (3–300 karakter) ke tabel `payment_status_audit_logs` (`supabase/migrations/20270101001400_payment_audit_log.sql`).
 - Transisi yang diizinkan dibatasi:
   - `unpaid` atau `failed` boleh diubah menjadi `paid`.
-  - `paid` hanya boleh dikembalikan ke `unpaid` saat status pesanan masih `pending_confirmation` (ditolak untuk `confirmed`, `preparing`, `completed`, dan `cancelled`).
+  - `paid` hanya boleh dikembalikan ke `unpaid` saat status pesanan masih `pending_confirmation` (ditolak untuk `confirmed`, `preparing`, `completed`, dan `cancelled`); `failed` juga dapat dikembalikan ke `unpaid`.
   - `refunded` tidak dapat diubah ke `unpaid`, dan pesanan `cancelled` tidak dapat ditandai `paid` lewat override manual.
 - Saat pesanan `pending_confirmation` ditandai `paid`, RPC otomatis memanggil `admin_update_order_status(..., 'confirmed')`.
 
