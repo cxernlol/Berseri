@@ -20,7 +20,7 @@ export function HistoryStatusFilter({ initialStatus, initialCount }: { initialSt
       if (matches) visible += 1;
     });
     const empty = document.querySelector<HTMLElement>("[data-history-empty]");
-    if (empty) empty.hidden = visible > 0;
+    if (empty) empty.hidden = visible > 0 || !document.querySelector("[data-history-order]");
     return visible;
   }
 
