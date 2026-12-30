@@ -106,7 +106,7 @@ export function ProductCard({ product }: ProductCardProps) {
           {/* Info Konten */}
           <div className="p-4 sm:p-5 flex flex-col flex-grow justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-plum-900 line-clamp-2 group-hover:text-plum-600 transition-colors">
+              <h3 data-no-translate className="text-base font-bold text-plum-900 line-clamp-2 group-hover:text-plum-600 transition-colors">
                 {product.nama}
               </h3>
 

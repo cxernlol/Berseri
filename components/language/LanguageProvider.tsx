@@ -138,7 +138,7 @@ const translations: Record<string, string> = {
   "Laporan Penjualan": "Sales report",
   "Navigasi admin": "Admin navigation",
   "Filter transaksi berdasarkan periode dan ekspor ke Excel.": "Filter transactions by date range and export to Excel.",
-  "Ekspor Excel (.csv)": "Export Excel (.csv)",
+  "Ekspor Excel (.xlsx)": "Export Excel (.xlsx)",
   "Dari Tanggal": "From date",
   "Sampai Tanggal": "To date",
   "Status Pembayaran": "Payment status",

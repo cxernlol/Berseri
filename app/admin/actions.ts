@@ -251,3 +251,18 @@ export async function updatePaymentStatus(id: string, status: "unpaid" | "paid")
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
 }
+
+export async function updateTrackingNumber(id: string, trackingNumber: string): Promise<AdminActionResult> {
+  const value = trackingNumber.trim();
+  if (value.length > 100) return { success: false, message: "Nomor resi maksimal 100 karakter." };
+  try {
+    const db = await getAdminDb();
+    const { error } = await db.from("orders").update({ tracking_number: value || null }).eq("id", id);
+    if (error) return { success: false, message: "Nomor resi gagal disimpan." };
+    revalidatePath("/admin/pesanan");
+    revalidatePath("/dashboard/pesanan");
+    return { success: true, message: value ? "Nomor resi disimpan." : "Nomor resi dihapus." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}

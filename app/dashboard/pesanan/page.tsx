@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Package } from "lucide-react";
 import { PrintOrderButton } from "@/components/auth/PrintOrderButton";
+import { PaymentStatusCheckButton } from "@/components/auth/PaymentStatusCheckButton";
+import { HistoryStatusFilter } from "@/components/auth/HistoryStatusFilter";
+import { RealtimeOrderSync } from "@/components/auth/RealtimeOrderSync";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { getDashboardUser } from "@/lib/auth/dashboard-user";
 import { formatRupiah } from "@/lib/utils";
 
@@ -17,42 +22,88 @@ const paymentMethods: Record<string, string> = {
   qris: "QRIS",
 };
 
+const statusTimelineLabels: Record<string, string> = {
+  pending_confirmation: "Pesanan dibuat",
+  confirmed: "Pembayaran dikonfirmasi",
+  preparing: "Pesanan disiapkan",
+  completed: "Pesanan selesai",
+  cancelled: "Pesanan dibatalkan",
+};
+
+function statusTimeline(order: { status: string; created_at: string; status_history?: { status: string; changed_at: string }[] }) {
+  const history = [...(order.status_history ?? [])].sort((left, right) =>
+    new Date(left.changed_at).getTime() - new Date(right.changed_at).getTime()
+  );
+  if (!history.length) return [{ status: order.status, changed_at: order.created_at }];
+  if (!history.some((entry) => entry.status === order.status)) {
+    history.push({ status: order.status, changed_at: new Date().toISOString() });
+  }
+  return history;
+}
+
 function displayCustomization(value: unknown) {
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (Array.isArray(value)) return value.map(String).join(", ");
   return "";
 }
 
-export default async function PurchaseHistoryPage() {
+export default async function PurchaseHistoryPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const params = await searchParams;
+  const statusFilter = ["active", "completed", "cancelled"].includes(params.status ?? "") ? params.status! : "all";
   const { supabase, user } = await getDashboardUser("/dashboard/pesanan");
   const { data: orders, error } = await supabase
     .from("orders")
-    .select("id, order_number, status, payment_status, payment_method, subtotal, discount_amount, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, order_items(product_name, quantity, unit_price, line_total, customizations, note)")
+    .select("id, order_number, status, payment_status, payment_method, subtotal, discount_amount, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, status_history:order_status_history(status, changed_at), order_items(product_name, quantity, unit_price, line_total, customizations, note)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(20);
 
+  const visibleOrders = orders ?? [];
+  const initialCount = visibleOrders.filter((order) =>
+    statusFilter === "all"
+      ? true
+      : statusFilter === "active"
+        ? ["pending_confirmation", "confirmed", "preparing"].includes(order.status)
+        : statusFilter === "completed"
+          ? order.status === "completed"
+          : order.status === "cancelled"
+  ).length;
+
   return <section aria-labelledby="purchase-history-heading">
+    <RealtimeOrderSync />
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 id="purchase-history-heading" className="text-3xl font-bold text-plum-900">Riwayat Pesanan</h1>
       <Link href="/dashboard/pengaturan" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Pengaturan akun</Link>
     </header>
 
-    {error ? <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-7 text-center text-sm text-amber-900">Riwayat pesanan belum dapat dimuat. Silakan coba lagi nanti.</p> : orders?.length ? (
+    <HistoryStatusFilter initialStatus={statusFilter as "all" | "active" | "completed" | "cancelled"} initialCount={initialCount} />
+    {error ? <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-7 text-center text-sm text-amber-900">Riwayat pesanan belum dapat dimuat. Silakan coba lagi nanti.</p> : visibleOrders.length ? (
       <ul className="space-y-4">
-        {orders.map((order) => (
-          <li key={order.id} data-order-card className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+        {visibleOrders.map((order) => (
+          <li key={order.id} data-order-card data-history-order data-history-order-id={order.id} data-history-status={order.status} hidden={statusFilter === "active" ? !["pending_confirmation", "confirmed", "preparing"].includes(order.status) : statusFilter === "completed" ? order.status !== "completed" : statusFilter === "cancelled" ? order.status !== "cancelled" : false} style={{ contentVisibility: "auto", containIntrinsicSize: "260px" }} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+            <MotionReveal>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-plum-100 pb-4">
               <div>
-                <p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p>
+                <div className="flex items-center gap-2"><p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p><CopyButton value={order.order_number} label="Copy nomor pesanan" successLabel="Disalin" /></div>
                 <p className="mt-1 text-xs text-plum-800">{new Date(order.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB</p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${order.status === "cancelled" ? "bg-red-100 text-red-900" : order.status === "pending_confirmation" ? "bg-amber-100 text-amber-900" : "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
+                <span data-history-status-badge className={`rounded-full px-3 py-1.5 text-xs font-semibold ${order.status === "cancelled" ? "bg-red-100 text-red-900" : order.status === "pending_confirmation" ? "bg-amber-100 text-amber-900" : "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
                 <PrintOrderButton />
               </div>
             </div>
 
+            <details className="mt-4 rounded-xl border border-plum-100 px-3 py-2">
+              <summary className="cursor-pointer text-xs font-semibold text-plum-800">Lihat detail pesanan</summary>
+            <div className="mt-4 rounded-2xl bg-pastel-bg p-4">
+              <h2 className="text-sm font-bold text-plum-900">Timeline pesanan</h2>
+              <ol className="mt-3 space-y-3">
+                {statusTimeline(order).map((entry, index) => <li key={`${entry.status}-${entry.changed_at}`} className="flex gap-3">
+                  <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${index === statusTimeline(order).length - 1 ? "bg-plum-600" : "bg-plum-300"}`} />
+                  <div><p className="text-xs font-semibold text-plum-900">{statusTimelineLabels[entry.status] ?? entry.status}</p><p className="mt-0.5 text-[10px] text-plum-800/60">{new Date(entry.changed_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB</p></div>
+                </li>)}
+              </ol>
+            </div>
             <div className="grid gap-5 py-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
               <div>
                 <h2 className="mb-2 text-sm font-bold text-plum-900">Detail pembelian</h2>
@@ -78,7 +129,8 @@ export default async function PurchaseHistoryPage() {
                 <h2 className="text-sm font-bold text-plum-900">Pembayaran & pengiriman</h2>
                 <dl className="mt-3 space-y-3 text-xs">
                   <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Metode pembayaran</dt><dd className="text-right font-semibold">{paymentMethods[order.payment_method] ?? order.payment_method}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Status pembayaran</dt><dd className={`text-right font-semibold ${order.payment_status === "paid" ? "text-emerald-800" : order.payment_status === "failed" ? "text-red-800" : order.payment_status === "unpaid" ? "text-amber-800" : "text-plum-800"}`}>{order.payment_status === "paid" ? "Dibayar" : order.payment_status === "failed" ? "Gagal" : order.payment_status === "refunded" ? "Dikembalikan" : "Belum dibayar"}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-plum-800/60">Status pembayaran</dt><dd data-history-payment-status data-status={order.payment_status} className={`text-right font-semibold ${order.payment_status === "paid" ? "text-emerald-800" : order.payment_status === "failed" ? "text-red-800" : order.payment_status === "unpaid" ? "text-amber-800" : "text-plum-800"}`}>{order.payment_status === "paid" ? "Dibayar" : order.payment_status === "failed" ? "Gagal" : order.payment_status === "refunded" ? "Dikembalikan" : "Belum dibayar"}</dd></div>
+                  {order.payment_status === "unpaid" ? <div><PaymentStatusCheckButton orderNumber={order.order_number} orderId={order.id} /></div> : null}
                   <div><dt className="text-plum-800/60">Alamat</dt><dd className="mt-1 font-medium">{[order.delivery_address, order.delivery_city, order.delivery_postal_code].filter(Boolean).join(", ") || "Belum ditentukan"}</dd></div>
                   <div><dt className="text-plum-800/60">Estimasi persiapan</dt><dd className="mt-1 font-medium">Pre-order 3–5 hari</dd></div>
                   {order.notes ? <div><dt className="text-plum-800/60">Catatan pesanan</dt><dd className="mt-1 font-medium">{order.notes}</dd></div> : null}
@@ -91,6 +143,8 @@ export default async function PurchaseHistoryPage() {
               {order.discount_amount > 0 ? <div className="flex justify-between gap-4"><dt className="text-plum-800/60">Diskon</dt><dd>−{formatRupiah(order.discount_amount)}</dd></div> : null}
               <div className="flex justify-between gap-4 pt-1 text-sm font-bold text-plum-900"><dt>Total pembayaran</dt><dd>{formatRupiah(order.total_amount)}</dd></div>
             </dl>
+            </details>
+            </MotionReveal>
           </li>
         ))}
       </ul>
@@ -102,5 +156,9 @@ export default async function PurchaseHistoryPage() {
         <Link href="/katalog" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-plum-600 hover:text-plum-800">Jelajahi katalog</Link>
       </div>
     )}
+    <div data-history-empty hidden className="rounded-3xl border border-dashed border-plum-200 bg-white px-5 py-10 text-center">
+      <h2 className="font-bold text-plum-900">Tidak ada pesanan pada filter ini</h2>
+      <p className="mt-2 text-sm text-plum-800/70">Pilih filter lain untuk melihat pesanan lainnya.</p>
+    </div>
   </section>;
 }

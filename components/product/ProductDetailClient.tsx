@@ -110,7 +110,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         </div>
 
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-plum-900">
+          <h1 data-no-translate className="text-2xl sm:text-3xl font-extrabold text-plum-900">
             {product.nama}
           </h1>
 

@@ -36,7 +36,7 @@ export async function loadAdminProducts(): Promise<AdminProduct[]> {
 export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
   const db = await getAdminDb();
   const { data: rows, error } = await db.from("orders")
-    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
+    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, tracking_number, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
@@ -56,12 +56,83 @@ export async function loadAdminOrders(limit = 100): Promise<AdminOrder[]> {
       deliveryDate: order.delivery_date,
       deliveryTime: order.delivery_time,
       notes: order.notes,
+      trackingNumber: order.tracking_number,
       customerName: order.customer_name_snapshot ?? customer?.full_name ?? "Pelanggan",
       customerEmail: order.customer_email_snapshot ?? customer?.email ?? null,
       customerPhone: order.customer_phone_snapshot ?? customer?.phone ?? "—",
       items: order.items.map((item: { product_name: string; quantity: number; line_total: number }) => ({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total })),
     };
   });
+}
+
+export type AdminOrderPage = {
+  orders: AdminOrder[];
+  count: number;
+  page: number;
+  pageSize: number;
+};
+
+export async function loadAdminOrdersPage(options: {
+  page?: number;
+  pageSize?: number;
+  query?: string;
+  status?: string;
+  payment?: string;
+}): Promise<AdminOrderPage> {
+  const db = await getAdminDb();
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(10, options.pageSize ?? 25));
+  const offset = (page - 1) * pageSize;
+  let query = db.from("orders")
+    .select("id, order_number, status, payment_status, payment_method, total_amount, created_at, delivery_address, delivery_city, delivery_postal_code, delivery_date, delivery_time, notes, tracking_number, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, customer:customers(full_name, email, phone), items:order_items(product_name, quantity, line_total)", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + pageSize - 1);
+  if (options.status && options.status !== "all") query = query.eq("status", options.status);
+  if (options.payment && options.payment !== "all") query = query.eq("payment_status", options.payment);
+  if (options.query?.trim()) {
+    const search = options.query.trim().replace(/[\\%_]/g, "\\$&");
+    const { data: customers, error: customerError } = await db.from("customers")
+      .select("id")
+      .or(`full_name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`)
+      .limit(1000);
+    if (customerError) throw customerError;
+    const customerIds = (customers ?? []).map((customer) => customer.id);
+    const relationFilter = customerIds.length ? `customer_id.in.(${customerIds.join(",")})` : "";
+    query = query.or([
+      `order_number.ilike.%${search}%`,
+      `customer_name_snapshot.ilike.%${search}%`,
+      `customer_phone_snapshot.ilike.%${search}%`,
+      `customer_email_snapshot.ilike.%${search}%`,
+      ...(relationFilter ? [relationFilter] : []),
+    ].join(","));
+  }
+  const { data: rows, error, count } = await query;
+  if (error) throw error;
+  const orders = (rows ?? []).map((order) => {
+    const customer = Array.isArray(order.customer) ? order.customer[0] : order.customer;
+    return {
+      id: order.id,
+      orderNumber: order.order_number,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      paymentMethod: order.payment_method,
+      total: order.total_amount,
+      createdAt: order.created_at,
+      deliveryAddress: order.delivery_address,
+      deliveryCity: order.delivery_city,
+      deliveryPostalCode: order.delivery_postal_code,
+      deliveryDate: order.delivery_date,
+      deliveryTime: order.delivery_time,
+      notes: order.notes,
+      trackingNumber: order.tracking_number,
+      customerName: order.customer_name_snapshot ?? customer?.full_name ?? "Pelanggan",
+      customerEmail: order.customer_email_snapshot ?? customer?.email ?? null,
+      customerPhone: order.customer_phone_snapshot ?? customer?.phone ?? "—",
+      items: order.items.map((item: { product_name: string; quantity: number; line_total: number }) => ({ name: item.product_name, quantity: item.quantity, lineTotal: item.line_total })),
+    };
+  });
+  return { orders, count: count ?? 0, page, pageSize };
 }
 
 export async function loadAdminCustomers(): Promise<AdminCustomer[]> {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
-import { CheckCircle2, AlertCircle, X } from "lucide-react";
+import { CheckCircle2, AlertCircle, Info, LoaderCircle, X } from "lucide-react";
 
 interface ToastMessage {
   id: string;
@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3500);
+      }, type === "info" ? 2200 : 3500);
     },
     []
   );
@@ -48,6 +48,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2.5 text-sm font-medium">
               {toast.type === "success" ? (
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              ) : toast.type === "info" && /…|Memeriksa|Memproses|Menyimpan|Menghapus|Memperbarui|Menambahkan|Menonaktifkan|Mengaktifkan/.test(toast.message) ? (
+                <LoaderCircle className="w-5 h-5 animate-spin text-sky-300 shrink-0" />
+              ) : toast.type === "info" ? (
+                <Info className="w-5 h-5 text-sky-300 shrink-0" />
               ) : (
                 <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
               )}
