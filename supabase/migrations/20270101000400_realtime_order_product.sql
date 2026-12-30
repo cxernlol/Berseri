@@ -23,6 +23,7 @@ begin
       and tablename = 'customers'
   ) then
     alter publication supabase_realtime add table public.customers;
+    alter table public.customers replica identity full;
   end if;
   if not exists (
     select 1 from pg_publication_tables
