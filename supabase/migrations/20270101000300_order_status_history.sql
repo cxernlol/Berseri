@@ -90,6 +90,12 @@ begin
       updated_at = now()
   where id = p_order_id;
 
+  insert into public.order_status_history(order_id, status, changed_at)
+    select p_order_id, v_order.status, v_order.created_at
+    where not exists (
+      select 1 from public.order_status_history history
+      where history.order_id = p_order_id
+    );
   insert into public.order_status_history(order_id, status)
     values (p_order_id, p_status);
 end;
