@@ -113,7 +113,7 @@ type AdminOverview = {
   charts: Record<"daily" | "weekly" | "monthly", { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[]>;
 };
 
-export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview, orderPage, orderQuery = "", orderStatus = "all", orderPayment = "all", redirectPage, canManageRoles = false, canDemotePrimary = false }: {
+export function AdminWorkspace({ view, products = [], orders = [], customers = [], overview, orderPage, orderQuery = "", orderStatus = "all", orderPayment = "all", canManageRoles = false, canDemotePrimary = false }: {
   view: AdminView;
   products?: AdminProduct[];
   orders?: AdminOrder[];
@@ -125,12 +125,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   orderQuery?: string;
   orderStatus?: string;
   orderPayment?: string;
-  redirectPage?: string;
 }) {
   const router = useRouter();
-  useEffect(() => {
-    if (redirectPage) router.replace(redirectPage);
-  }, [redirectPage, router]);
   const { language } = useLanguage();
   const dateLocale = language === "en" ? "en-US" : "id-ID";
   const { showToast } = useToast();
@@ -217,8 +213,12 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { id?: string; status?: string; payment_status?: AdminOrder["paymentStatus"] };
         if (!row.id) return;
+        if (payload.eventType === "INSERT") {
+          router.refresh();
+          return;
+        }
         if (payload.eventType === "DELETE") {
-          setOrderOverrides((current) => ({ ...current, [row.id!]: { ...current[row.id!], status: "cancelled" } }));
+          router.refresh();
           return;
         }
         setOrderOverrides((current) => ({
@@ -233,6 +233,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       .on("postgres_changes", { event: "*", schema: "public", table: "customers" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { auth_user_id?: string; full_name?: string; email?: string | null; phone?: string | null };
         if (!row.auth_user_id) return;
+        if (payload.eventType === "INSERT") {
+          router.refresh();
+          return;
+        }
         if (payload.eventType === "DELETE") {
           setDeletedCustomerIds((current) => new Set(current).add(row.auth_user_id!));
           return;
@@ -250,6 +254,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       .on("postgres_changes", { event: "*", schema: "public", table: "admin_users" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { email?: string; is_primary_admin?: boolean };
         if (!row.email) return;
+        if (payload.eventType === "INSERT") {
+          router.refresh();
+          return;
+        }
         const customer = customers.find((item) => item.email?.toLowerCase() === row.email?.toLowerCase());
         if (!customer) return;
         setCustomerOverrides((current) => ({
@@ -264,6 +272,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       .on("postgres_changes", { event: "*", schema: "public", table: "products" }, (payload) => {
         const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { id?: string; is_active?: boolean };
         if (!row.id) return;
+        if (payload.eventType === "INSERT") {
+          router.refresh();
+          return;
+        }
         if (payload.eventType === "DELETE") {
           setDeletedProductIds((current) => new Set(current).add(row.id!));
           return;
@@ -273,6 +285,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           ...current,
           [row.id!]: { ...current[row.id!], isActive: row.is_active },
         }));
+        router.refresh();
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -327,8 +340,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     try {
       const result = await saveProduct(productDraft);
       showToast(result.message, result.success ? "success" : "error");
-      if (!result.success) setProductFormError(/slug/i.test(result.message)
-        ? "Slug URL sudah digunakan atau tidak valid."
+      if (!result.success) setProductFormError(/nama produk|nama/i.test(result.message)
+        ? "Nama produk harus 2–120 karakter."
+        : /slug/i.test(result.message)
+          ? "Slug URL sudah digunakan atau tidak valid."
         : /stok/i.test(result.message)
           ? "Jumlah stok tidak valid."
           : /gambar|foto|url/i.test(result.message)
@@ -339,9 +354,24 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           void createSupabaseBrowserClient().storage.from(productImageBucket).remove([stagedImagePath]).catch(() => {});
         }
         setProductDraft(null);
+        setProductFormError("");
         setStagedImagePath(null);
         setStagedImageUrl(null);
         setPendingProduct(null);
+        if (productDraft.id) {
+          setProductOverrides((current) => {
+            const next = { ...current };
+            delete next[productDraft.id!];
+            return next;
+          });
+        }
+        if (productDraft.id) {
+          setProductOverrides((current) => {
+            const next = { ...current };
+            delete next[productDraft.id!];
+            return next;
+          });
+        }
         router.refresh();
       } else if (previousProduct) {
         setProductOverrides((current) => ({ ...current, [previousProduct.id!]: previousProduct }));
@@ -371,6 +401,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   async function closeProductDraft() {
     if (stagedImagePath) await createSupabaseBrowserClient().storage.from(productImageBucket).remove([stagedImagePath]);
     setProductDraft(null);
+    setProductFormError("");
     setStagedImagePath(null);
     setStagedImageUrl(null);
   }
@@ -423,11 +454,17 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], status } }));
     setBusyId(orderId);
     showToast("Memperbarui status pesanan…", "info");
-    const result = await updateOrderStatus(orderId, status);
-    setBusyId(null);
-    showToast(result.message, result.success ? "success" : "error");
-    if (result.success) router.refresh();
-    else if (previous) setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], status: previous } }));
+    try {
+      const result = await updateOrderStatus(orderId, status);
+      showToast(result.message, result.success ? "success" : "error");
+      if (result.success) router.refresh();
+      else if (previous) setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], status: previous } }));
+    } catch {
+      showToast("Status pesanan gagal diperbarui. Periksa koneksi dan coba lagi.", "error");
+      if (previous) setOrderOverrides((current) => ({ ...current, [orderId]: { ...current[orderId], status: previous } }));
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function changePaymentStatus(orderId: string, status: "unpaid" | "paid") {
@@ -472,6 +509,9 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         next.delete(product.id!);
         return next;
       });
+      deleteHoldCompleted.current = false;
+      deleteHoldStartedAt.current = 0;
+      setDeleteHoldProgress(0);
     }
   }
 
@@ -499,6 +539,9 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       router.refresh();
     } else {
       setDialogError(result.message);
+      roleHoldCompleted.current = false;
+      roleHoldStartedAt.current = 0;
+      setRoleHoldProgress(0);
       setDeletedCustomerIds((current) => {
         const next = new Set(current);
         next.delete(customer.id);
@@ -510,9 +553,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   async function confirmCustomerAdminRoleChange(customer: AdminCustomer) {
     const nextIsAdmin = selectedRole === "admin";
     const previousIsAdmin = customer.isAdmin;
+    const previousIsPrimaryAdmin = customer.isPrimaryAdmin;
     setCustomerOverrides((current) => ({
       ...current,
-      [customer.id]: { ...current[customer.id], isAdmin: nextIsAdmin },
+      [customer.id]: { ...current[customer.id], isAdmin: nextIsAdmin, isPrimaryAdmin: false },
     }));
     showToast("Memperbarui role…", "info");
     setBusyId(customer.id);
@@ -526,7 +570,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       setDialogError(result.message);
       setCustomerOverrides((current) => ({
         ...current,
-        [customer.id]: { ...current[customer.id], isAdmin: previousIsAdmin },
+        [customer.id]: { ...current[customer.id], isAdmin: previousIsAdmin, isPrimaryAdmin: previousIsPrimaryAdmin },
       }));
     }
   }
@@ -686,7 +730,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <select name="payment" defaultValue={orderPayment} className="min-h-10 rounded-xl border border-plum-200 bg-white px-3 text-xs"><option value="all">Semua pembayaran</option>{Object.entries(paymentStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <button type="submit" className="min-h-10 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700">Cari</button>
         </form>
-        {effectiveOrders.length === 0 ? <EmptyState text="Belum ada pesanan tersimpan." /> : (
+        {effectiveOrders.length === 0 ? <EmptyState text={orderQuery || orderStatus !== "all" || orderPayment !== "all" ? "Tidak ada pesanan yang cocok." : "Belum ada pesanan tersimpan."} /> : (
           <div className="space-y-3">
             {visibleOrders.length === 0 ? <EmptyState text="Tidak ada pesanan yang cocok." /> : visibleOrders.map((order) => (
               <article key={order.id} style={{ contentVisibility: "auto", containIntrinsicSize: "220px" }} className="rounded-2xl border border-plum-100 bg-white p-3.5 sm:p-4">
@@ -729,7 +773,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
       </section> : null}
 
       {view === "products" ? <section id="produk" aria-labelledby="products-title" className="rounded-2xl border border-plum-100 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductDraft({ ...blankProduct }); setProductImageLoadError(false); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 id="products-title" className="text-lg font-bold">Produk dan stok</h2><p className="mt-1 text-xs text-plum-800/60">Atur jumlah aktual di Supabase; katalog langsung mengikuti stok tersimpan.</p></div><button type="button" onClick={() => { setProductFormError(""); setProductDraft({ ...blankProduct }); setProductImageLoadError(false); setStagedImagePath(null); setStagedImageUrl(null); }} className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2 text-xs font-bold text-white hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600"><Plus aria-hidden="true" className="h-4 w-4" />Tambah produk</button></div>
 
         {productDraft ? <form onSubmit={submitProduct} className="mb-6 rounded-2xl border border-plum-200 bg-pastel-bg p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3"><h3 className="font-bold">{productDraft.id ? "Edit produk" : "Produk baru"}</h3><button type="button" disabled={uploadingImage} onClick={() => void closeProductDraft()} className="cursor-pointer rounded-full p-2 text-plum-700 hover:bg-white disabled:opacity-50" aria-label="Tutup form"><X aria-hidden="true" className="h-4 w-4" /></button></div>

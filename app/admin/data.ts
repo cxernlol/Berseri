@@ -90,13 +90,17 @@ export async function loadAdminOrdersPage(options: {
   if (options.status && options.status !== "all") query = query.eq("status", options.status);
   if (options.payment && options.payment !== "all") query = query.eq("payment_status", options.payment);
   if (options.query?.trim()) {
-    const search = options.query.trim().replace(/[\\%_]/g, "\\$&");
-    const { data: customers, error: customerError } = await db.from("customers")
-      .select("id")
-      .or(`full_name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`)
-      .limit(1000);
-    if (customerError) throw customerError;
-    const customerIds = (customers ?? []).map((customer) => customer.id);
+    const search = options.query.trim().replace(/[\\%_(),]/g, "\\$&");
+    const customerIds: string[] = [];
+    for (let customerOffset = 0; ; customerOffset += 1000) {
+      const { data: customers, error: customerError } = await db.from("customers")
+        .select("id")
+        .or(`full_name.ilike.%${search}%,phone.ilike.%${search}%,email.ilike.%${search}%`)
+        .range(customerOffset, customerOffset + 999);
+      if (customerError) throw customerError;
+      customerIds.push(...(customers ?? []).map((customer) => customer.id));
+      if (!customers || customers.length < 1000) break;
+    }
     const relationFilter = customerIds.length ? `customer_id.in.(${customerIds.join(",")})` : "";
     query = query.or([
       `order_number.ilike.%${search}%`,

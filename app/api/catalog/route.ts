@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       sortBy: ["terlaris", "termurah", "termahal", "rating"].includes(params.get("sort") ?? "")
         ? params.get("sort") as "terlaris" | "termurah" | "termahal" | "rating"
         : "terlaris",
-      page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+      page: Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1000) : 1,
     });
     return NextResponse.json(result);
   } catch {

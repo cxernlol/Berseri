@@ -69,8 +69,11 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
     } catch {
       return { success: false, message: "URL gambar tidak valid." };
     }
-    if (name.length < 2 || name.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      return { success: false, message: "Nama atau slug produk tidak valid." };
+    if (name.length < 2 || name.length > 120) {
+      return { success: false, message: "Nama produk harus 2–120 karakter." };
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return { success: false, message: "Slug URL tidak valid." };
     }
     if (!isAllowedProductImageUrl(imageUrl, url) || input.harga < 0 || !Number.isInteger(input.harga) || input.stockQuantity < 0 || !Number.isInteger(input.stockQuantity)) {
       return { success: false, message: "Harga, stok, atau URL gambar tidak valid." };

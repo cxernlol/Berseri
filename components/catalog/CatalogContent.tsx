@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState, useMemo } from "react";
+import React, { Suspense, useEffect, useState, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { Product } from "@/types";
@@ -40,17 +40,37 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  const initializedRef = useRef(false);
+  const initialRequestRef = useRef(true);
   const [showFilters, setShowFilters] = useState(false);
 
   const categories = useMemo(() => ["Semua", ...getAllCategories()], []);
 
   useEffect(() => {
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      return;
+    }
     const timeout = window.setTimeout(() => {
       setQuery(queryInput);
       setPage(1);
     }, 180);
-    return () => window.clearTimeout(timeout);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [queryInput]);
+
+  useEffect(() => {
+    setQueryInput(initialQuery);
+    setQuery(initialQuery);
+    setSelectedCategory(initialCategory);
+    setSortBy(initialSort);
+    setPricePreset(initialPrice);
+    setProducts(initialProducts);
+    setCount(initialCount);
+    setPage(initialPage);
+  }, [initialQuery, initialCategory, initialSort, initialPrice, initialProducts, initialCount, initialPage]);
 
   const handleResetFilter = () => {
     setQueryInput("");
@@ -58,6 +78,7 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
     setSelectedCategory("Semua");
     setSortBy("terlaris");
     setPricePreset("all");
+    setPage(1);
   };
 
   const isFiltered =
@@ -67,7 +88,12 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
     sortBy !== "terlaris";
 
   useEffect(() => {
+    if (initialRequestRef.current) {
+      initialRequestRef.current = false;
+      return;
+    }
     const range = ranges[pricePreset];
+    const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
       setLoading(true);
       setLoadError(false);
@@ -79,13 +105,14 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
           params.set("min", String(range[0]));
           params.set("max", String(range[1]));
         }
-        const response = await fetch(`/api/catalog?${params}`, { cache: "no-store" });
+        const response = await fetch(`/api/catalog?${params}`, { cache: "no-store", signal: controller.signal });
         const data = await response.json() as { products?: Product[]; count?: number; page?: number; error?: string };
         if (!response.ok || !data.products) throw new Error(data.error || "Katalog gagal dimuat.");
         setProducts(data.products);
         setCount(data.count ?? 0);
         setPage(data.page ?? 1);
-      } catch {
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         setLoadError(true);
         setProducts([]);
         setCount(0);
@@ -123,7 +150,7 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
             placeholder="Cari nama buket atau kata kunci..."
             className="w-full pl-12 pr-12 py-3.5 bg-pastel-bg border border-plum-200 rounded-full text-sm text-plum-900 placeholder:text-plum-800/70 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 transition-all"
           />
-          {queryInput ? <button type="button" aria-label="Hapus pencarian" onClick={() => { setQueryInput(""); setQuery(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full text-plum-700 hover:bg-plum-100">×</button> : null}
+          {queryInput ? <button type="button" aria-label="Hapus pencarian" onClick={() => { setQueryInput(""); setQuery(""); setPage(1); }} className="absolute right-3 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full text-plum-700 hover:bg-plum-100">×</button> : null}
         </div>
 
         {/* Category Pills */}
@@ -178,9 +205,9 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
 
         {(queryInput.trim() || selectedCategory !== "Semua" || pricePreset !== "all") ? <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-plum-100 bg-white px-4 py-3 text-xs">
           <span className="font-semibold text-plum-800">Filter aktif:</span>
-          {queryInput.trim() ? <button type="button" onClick={() => { setQueryInput(""); setQuery(""); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Pencarian: {queryInput.trim()} ×</button> : null}
-          {selectedCategory !== "Semua" ? <button type="button" onClick={() => setSelectedCategory("Semua")} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Kategori: {selectedCategory} ×</button> : null}
-          {pricePreset !== "all" ? <button type="button" onClick={() => setPricePreset("all")} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Harga: {ranges[pricePreset]?.[0] ? `Rp${ranges[pricePreset][0].toLocaleString("id-ID")}–Rp${ranges[pricePreset][1].toLocaleString("id-ID")}` : ""} ×</button> : null}
+          {queryInput.trim() ? <button type="button" onClick={() => { setQueryInput(""); setQuery(""); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Pencarian: {queryInput.trim()} ×</button> : null}
+          {selectedCategory !== "Semua" ? <button type="button" onClick={() => { setSelectedCategory("Semua"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Kategori: {selectedCategory} ×</button> : null}
+          {pricePreset !== "all" ? <button type="button" onClick={() => { setPricePreset("all"); setPage(1); }} className="rounded-full bg-pastel-pink px-3 py-1.5 font-semibold text-plum-800">Harga: {ranges[pricePreset]?.[0] ? `Rp${ranges[pricePreset][0].toLocaleString("id-ID")}–Rp${ranges[pricePreset][1].toLocaleString("id-ID")}` : ""} ×</button> : null}
           <button type="button" onClick={handleResetFilter} className="ml-auto font-bold text-rose-600 hover:text-rose-700">Reset semua</button>
         </div> : null}
 

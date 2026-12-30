@@ -856,7 +856,7 @@ export function CheckoutForm() {
     if (submittingRef.current) return;
     const errors: Record<string, string> = {};
     if (!form.namaLengkap.trim()) errors.namaLengkap = "Nama lengkap wajib diisi.";
-    if (!form.nomorWhatsapp.trim() || form.nomorWhatsapp.length < 8) errors.nomorWhatsapp = "Nomor WhatsApp minimal 8 digit.";
+    if (!form.nomorWhatsapp.trim() || form.nomorWhatsapp.replace(/\D/g, "").length < 8) errors.nomorWhatsapp = "Nomor WhatsApp minimal 8 digit.";
     if (!form.alamatLengkap.trim()) errors.alamatLengkap = "Alamat pengiriman wajib diisi.";
     if (!form.kota.trim()) errors.kota = language === "en" ? "City / Area is required." : "Kota / Area wajib dipilih.";
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = "Format email tidak valid.";
@@ -878,7 +878,7 @@ export function CheckoutForm() {
       const message = error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.";
       if (/nama/i.test(message)) setFieldErrors((current) => ({ ...current, namaLengkap: "Nama lengkap perlu diperbaiki." }));
       if (/whatsapp|telepon|phone/i.test(message)) setFieldErrors((current) => ({ ...current, nomorWhatsapp: "Nomor WhatsApp perlu diperbaiki." }));
-      if (/alamat/i.test(message)) setFieldErrors((current) => ({ ...current, alamatLengkap: "Alamat pengiriman perlu diperbaiki." }));
+      if (/alamat pengiriman/i.test(message)) setFieldErrors((current) => ({ ...current, alamatLengkap: "Alamat pengiriman perlu diperbaiki." }));
       if (/email/i.test(message)) setFieldErrors((current) => ({ ...current, email: "Alamat email perlu diperbaiki." }));
       if (/kode pos/i.test(message)) setFieldErrors((current) => ({ ...current, kodePos: "Kode pos perlu diperbaiki." }));
       setCheckoutError(/stok/i.test(message)

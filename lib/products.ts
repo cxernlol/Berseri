@@ -56,11 +56,13 @@ function normalizeSearchText(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
-    .trim()
+    .trim();
+  const phraseAlias = searchPhraseAliases[normalized];
+  if (phraseAlias) return phraseAlias;
+  return normalized
     .split(/\s+/)
     .map((word) => searchAliases[word] ?? word)
     .join(" ");
-  return searchPhraseAliases[normalized] ?? normalized;
 }
 
 export function filterAndSortProducts(
@@ -71,6 +73,7 @@ export function filterAndSortProducts(
 
   if (options.query && options.query.trim() !== "") {
     const q = normalizeSearchText(options.query);
+    if (!q) return [];
     result = result.filter(
       (p) => [
         p.nama,

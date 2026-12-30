@@ -19,12 +19,11 @@ export async function GET(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       const provider = user.app_metadata.provider === "google" ? "google" : "email";
-      void supabase.from("user_logins").insert({
+      const { error: loginError } = await supabase.from("user_logins").insert({
         user_id: user.id,
         provider,
-      }).then(({ error }) => {
-        if (error) console.error("Failed to record login history");
       });
+      if (loginError) console.error("Failed to record login history");
       if (await isAdminEmail(user.email ?? "") && (destination === "/dashboard" || destination.startsWith("/dashboard/"))) {
         destination = "/admin";
       }

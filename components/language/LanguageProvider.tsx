@@ -139,6 +139,7 @@ const translations: Record<string, string> = {
   "Navigasi admin": "Admin navigation",
   "Filter transaksi berdasarkan periode dan ekspor ke Excel.": "Filter transactions by date range and export to Excel.",
   "Ekspor Excel (.xlsx)": "Export Excel (.xlsx)",
+  "Tanggal akhir tidak boleh lebih awal dari tanggal awal.": "End date cannot be earlier than start date.",
   "Dari Tanggal": "From date",
   "Sampai Tanggal": "To date",
   "Status Pembayaran": "Payment status",

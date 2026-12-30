@@ -24,7 +24,7 @@ const paymentMethods: Record<string, string> = {
 
 const statusTimelineLabels: Record<string, string> = {
   pending_confirmation: "Pesanan dibuat",
-  confirmed: "Pembayaran dikonfirmasi",
+  confirmed: "Pesanan dikonfirmasi",
   preparing: "Pesanan disiapkan",
   completed: "Pesanan selesai",
   cancelled: "Pesanan dibatalkan",

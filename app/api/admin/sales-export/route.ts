@@ -4,7 +4,14 @@ import { jakartaDay, parseReportFilters, reportPaymentStatus } from "@/lib/sales
 import { strToU8, zipSync } from "fflate";
 
 function xml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
+  const safe = Array.from(value).filter((character) => {
+    const codePoint = character.codePointAt(0)!;
+    return codePoint === 0x9 || codePoint === 0xa || codePoint === 0xd
+      || (codePoint >= 0x20 && codePoint <= 0xd7ff)
+      || (codePoint >= 0xe000 && codePoint <= 0xfffd)
+      || codePoint >= 0x10000;
+  }).join("");
+  return safe.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
   })[character]!);
 }
@@ -54,6 +61,7 @@ export async function GET(request: Request) {
     : ["No Pesanan", "Tanggal", "Nama Pemesan", "Metode Bayar", "Status Bayar", "Status Pesanan", "Total (IDR)"];
   let offset = 0;
   const data: (string | number)[][] = [header];
+  let rowCount = 0;
   while (true) {
     const rows = await loadSalesRows(db, filters, offset, 500);
     if (!rows.length) break;
@@ -61,6 +69,13 @@ export async function GET(request: Request) {
       row.orderNumber, jakartaDay(new Date(row.createdAt)), row.customerName,
       row.paymentMethod, reportPaymentStatus(row), row.status, row.total,
     ]));
+    rowCount += rows.length;
+    if (rowCount > 50000) {
+      return new Response(JSON.stringify({ error: "Laporan terlalu besar. Batasi periode tanggal." }), {
+        status: 413,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     offset += rows.length;
     if (rows.length < 500) break;
   }

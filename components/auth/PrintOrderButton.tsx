@@ -19,6 +19,7 @@ export function PrintOrderButton() {
     const subtitle = document.createElement("p");
     subtitle.textContent = language === "en" ? "Order receipt" : "Bukti pesanan";
     const copy = card.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("details").forEach((detail) => { detail.open = true; });
     copy.querySelector("[data-print-action]")?.remove();
     root.append(heading, subtitle, copy);
     document.body.append(root);

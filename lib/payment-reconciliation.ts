@@ -12,7 +12,6 @@ export async function reconcileExpiredOrders(limit = 25) {
   const cutoff = new Date(now - 5 * 60_000).toISOString();
   const retry = new Date(now - 15 * 60_000).toISOString();
   const recent = new Date(now - 24 * 60 * 60_000).toISOString();
-  const activeWindow = new Date(now - 24 * 60 * 60_000).toISOString();
   const { data: orders, error } = await db.from("orders")
     .select("id, order_number, payment_status")
     .lt("payment_expires_at", cutoff).gte("payment_expires_at", recent)
@@ -33,19 +32,6 @@ export async function reconcileExpiredOrders(limit = 25) {
       .limit(limit - orders.length);
     if (olderError) throw olderError;
     candidates.push(...(older ?? []));
-  }
-  if (candidates.length < limit) {
-    const activeLimit = limit - candidates.length;
-    const { data: active, error: activeError } = await db.from("orders")
-      .select("id, order_number, payment_status")
-      .eq("payment_status", "unpaid")
-      .gte("created_at", activeWindow)
-      .gt("payment_expires_at", new Date(now).toISOString())
-      .or(`payment_checked_at.is.null,payment_checked_at.lt.${retry}`)
-      .order("payment_checked_at", { ascending: true, nullsFirst: true })
-      .limit(activeLimit);
-    if (activeError) throw activeError;
-    candidates.push(...(active ?? []));
   }
   for (let index = 0; index < candidates.length; index += 5) {
     await Promise.all(candidates.slice(index, index + 5).map(async (order) => {

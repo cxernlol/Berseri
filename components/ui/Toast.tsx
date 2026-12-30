@@ -5,12 +5,12 @@ import { CheckCircle2, AlertCircle, Info, LoaderCircle, X } from "lucide-react";
 
 interface ToastMessage {
   id: string;
-  type: "success" | "error" | "info";
+  type: "success" | "error" | "info" | "pending";
   message: string;
 }
 
 interface ToastContextType {
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  showToast: (message: string, type?: "success" | "error" | "info" | "pending") => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -19,13 +19,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const showToast = useCallback(
-    (message: string, type: "success" | "error" | "info" = "success") => {
+    (message: string, type: "success" | "error" | "info" | "pending" = "success") => {
       const id = Math.random().toString(36).substring(2, 9);
-      setToasts((prev) => [...prev, { id, type, message }]);
+      const pending = type === "pending" || (type === "info" && /…|Memeriksa|Memproses|Menyimpan|Menghapus|Memperbarui|Menambahkan|Menonaktifkan|Mengaktifkan/.test(message));
+      const effectiveType = pending ? "pending" : type;
+      setToasts((prev) => [
+        ...(type === "success" || type === "error" ? prev.filter((toast) => toast.type !== "pending") : prev),
+        { id, type: effectiveType, message },
+      ]);
 
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, type === "info" ? 2200 : 3500);
+      }, effectiveType === "pending" ? 0 : type === "info" ? 2200 : 3500);
     },
     []
   );
@@ -48,7 +53,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2.5 text-sm font-medium">
               {toast.type === "success" ? (
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              ) : toast.type === "info" && /…|Memeriksa|Memproses|Menyimpan|Menghapus|Memperbarui|Menambahkan|Menonaktifkan|Mengaktifkan/.test(toast.message) ? (
+              ) : toast.type === "pending" ? (
                 <LoaderCircle className="w-5 h-5 animate-spin text-sky-300 shrink-0" />
               ) : toast.type === "info" ? (
                 <Info className="w-5 h-5 text-sky-300 shrink-0" />
