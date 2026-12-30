@@ -1,77 +1,40 @@
 # Security Review
 
-Tanggal review: 2026-12-30
+Tanggal review: 2026-12-31
 
-Review ini berfokus pada bug yang dapat dieksploitasi dan risiko cybersecurity dengan confidence tinggi. Temuan berikut telah diperbaiki.
+Ringkasan temuan keamanan dan kontrol akses pada alur checkout, pembayaran, cron, dan ekspor admin.
 
-## Ringkasan
+| # | Severity | Temuan / Kontrol | Status |
+|---|----------|------------------|--------|
+| 1 | Medium | Email form checkout mengarahkan invoice ke alamat lain | Fixed |
+| 2 | Medium | Perubahan `payment_status` admin melewati state-machine RPC | Fixed |
+| 3 | Medium | Admin dapat mengonfirmasi pesanan online yang belum dibayar | Fixed |
+| 4 | Hardening | Kontrol akses endpoint Midtrans, cron, dan ekspor Excel | Verified |
 
-| # | Severity | Temuan | Confidence | Status |
-|---|----------|--------|------------|--------|
-| 1 | Medium | Checkout email dapat mengarahkan invoice ke alamat yang tidak sah | 9/10 | Fixed |
-| 2 | Medium | Admin payment status langsung mengubah database tanpa state-machine RPC | 9/10 | Fixed |
-| 3 | Medium | Admin dapat mengonfirmasi pesanan online yang belum dibayar | 9/10 | Fixed |
+## 1. Email checkout dan tujuan invoice
 
-## 1. Checkout email dapat mengarahkan invoice ke alamat yang tidak sah
+- `app/api/orders/route.ts` memakai `user?.email ?? email`, sehingga pengguna login selalu memakai email akun Auth yang terverifikasi dan mengabaikan email dari form.
+- `supabase/migrations/20270101000200_security_payment_state.sql` memperbarui `queue_paid_invoice()` agar hanya mengantrekan invoice untuk pesanan dengan `user_id`, mengambil alamat tujuan dari `auth.users`, dan menghapus antrean pending milik guest.
+- Guest checkout tetap menyimpan email form untuk catatan admin, tetapi belum menerima invoice email sampai ada alur verifikasi email guest.
 
-### Dampak
+## 2. State-machine dan audit log payment status admin
 
-Checkout menerima email dari form dan menyimpannya sebagai `customer_email_snapshot`. Untuk pengguna login, email form dapat menggantikan email Auth yang sudah terverifikasi. Saat pembayaran menjadi `paid`, invoice queue dapat menggunakan snapshot tersebut sebagai recipient. Penyerang dapat mengirim invoice berisi nama pelanggan, nomor pesanan, produk, jumlah, total, metode pembayaran, dan tanggal pesanan ke alamat pilihan penyerang.
+- `app/admin/actions.ts` memanggil RPC `admin_update_payment_status` (dengan row lock `FOR UPDATE`), bukan update langsung ke tabel `orders`.
+- Transisi dibatasi: `unpaid`/`failed` boleh menjadi `paid`, `paid` hanya boleh kembali ke `unpaid` saat status pesanan masih `pending_confirmation`, `refunded` tidak bisa diubah ke `unpaid`, dan pesanan `cancelled` ditolak.
+- `supabase/migrations/20270101001400_payment_audit_log.sql` mewajibkan `admin_email` dan `reason` (3–300 karakter) serta mencatat setiap override ke tabel `payment_status_audit_logs`.
 
-### Perbaikan
+## 3. Konfirmasi pesanan online
 
-- `app/api/orders/route.ts` sekarang memakai `user?.email ?? email`.
-- Untuk authenticated user, email Auth selalu diprioritaskan dan email form diabaikan.
-- `supabase/migrations/20270101000200_security_payment_state.sql` mengubah `queue_paid_invoice()` agar:
-  - hanya mengirim invoice untuk pesanan dengan `user_id`;
-  - mengambil email recipient dari `auth.users` berdasarkan `user_id`;
-  - mengabaikan `customer_email_snapshot` untuk pemilihan recipient;
-  - tidak membuat invoice queue untuk guest.
-- Pending invoice queue untuk guest dihapus oleh migration.
+- `admin_update_order_status` mewajibkan `payment_status = 'paid'` sebelum pesanan non-`cod` bisa berpindah dari `pending_confirmation` ke `confirmed`.
 
-Guest checkout tetap menyimpan email form untuk kebutuhan customer snapshot/admin, tetapi tidak lagi dipakai sebagai recipient invoice karena belum ada email verification flow. Untuk mengaktifkan invoice guest di masa depan, tambahkan email verification/consent flow terlebih dahulu.
+## 4. Kontrol akses endpoint
 
-## 2. Admin payment status bypass state-machine
-
-### Dampak
-
-Admin manual payment status sebelumnya melakukan direct update ke `orders.payment_status`. Direct update melewati locking, valid transition, dan konfirmasi pending order yang dilakukan RPC Midtrans. Ini dapat menghasilkan paid/unpaid tidak konsisten, fulfillment salah, dan reporting/revenue tidak akurat.
-
-### Perbaikan
-
-- `app/admin/actions.ts` sekarang memanggil RPC `admin_update_payment_status`.
-- Migration membuat RPC `admin_update_payment_status` dengan locking `FOR UPDATE`.
-- RPC membatasi transition:
-  - `unpaid`/`failed` -> `paid` diperbolehkan;
-  - `paid` -> `pending_confirmation` dapat ditandai `unpaid`;
-  - `paid` -> `confirmed`, `preparing`, `completed`, atau `cancelled` ditolak;
-  - `refunded` tidak dapat ditandai `unpaid`;
-  - pesanan cancelled tidak dapat ditandai paid melalui manual override.
-- Saat paid dari pending confirmation, RPC memanggil `admin_update_order_status(..., 'confirmed')`.
-
-Manual override tetap membutuhkan akses admin/service-role. Untuk audit yang lebih kuat, tambah audit reason dan audit log pada perubahan payment status manual.
-
-## 3. Admin dapat mengonfirmasi pesanan online yang belum dibayar
-
-### Dampak
-
-`admin_update_order_status` sebelumnya mengizinkan `pending_confirmation` -> `confirmed` tanpa memeriksa `payment_status`. Admin dapat mengonfirmasi pesanan online unpaid, sehingga stok dapat dikurangi dan pesanan diproses tanpa pembayaran.
-
-### Perbaikan
-
-- Migration mengubah `admin_update_order_status`.
-- Saat status berubah dari `pending_confirmation` menjadi `confirmed`, metode selain COD wajib memiliki `payment_status = 'paid'`.
-- COD tetap dikecualikan untuk kompatibilitas pesanan lama. COD tidak lagi tersedia pada checkout saat ini.
-- Kartu kredit tidak lagi tersedia pada checkout saat ini. Pesanan lama kartu kredit tetap wajib paid ketika dikonfirmasi karena pengecualian hanya untuk COD.
+- `/api/midtrans/charge` dan `/api/midtrans/status` memvalidasi pasangan `orderNumber` dan UUID pesanan (`orderId` / `x-order-token`).
+- `/api/midtrans/webhook` memverifikasi `signature_key` SHA-512 dengan `MIDTRANS_SERVER_KEY` sebelum memanggil `admin_apply_midtrans_payment_status`.
+- `/api/cron/invoice-emails` dan `/api/cron/payment-reconciliation` mewajibkan `Authorization: Bearer <CRON_SECRET>`.
+- `/api/admin/sales-export` memeriksa sesi admin lewat `getAdminDb()`, membatasi ekspor maksimal 50.000 baris (`413`), menyaring karakter kontrol XML, dan memakai `Cache-Control: private, no-store`.
 
 ## Validasi
 
-- TypeScript `npx tsc --noEmit`: passed.
-- ESLint untuk file security fix: passed.
-- Migration `20270101000200_security_payment_state.sql` dijalankan di Supabase: `Success. No rows returned`.
-
-## Risiko tersisa
-
-- Guest checkout tidak lagi menerima invoice email sampai email verification/consent flow ditambahkan.
-- Pending invoice guest yang sudah ada di queue dihapus oleh migration. Invoice guest yang sudah dikirim sebelumnya tidak dapat ditarik kembali.
-- Manual payment override belum memiliki audit reason/audit log.
+- `bunx tsc --noEmit`, `bun run lint`, dan `bun run build`: lulus.
+- Migration `20270101000200_security_payment_state.sql` dan `20270101001400_payment_audit_log.sql` sudah dijalankan di Supabase.

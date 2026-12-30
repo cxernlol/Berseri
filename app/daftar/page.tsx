@@ -5,7 +5,7 @@ import { IconSwap } from "@/components/ui/IconSwap";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
@@ -40,13 +40,13 @@ export default function RegisterPage() {
       return setError("Pendaftaran tidak dapat diproses. Jika akun sudah terdaftar, silakan masuk atau reset kata sandi.");
     }
     if (data.session && data.user) {
-      const { error: loginError } = await supabase.from("user_logins").insert({
+      void supabase.from("user_logins").insert({
         user_id: data.user.id,
         provider: "email",
+      }).then(({ error }) => {
+        if (error) console.error("Failed to record login history");
       });
-      if (loginError) console.error("Failed to record login history");
       router.replace("/dashboard");
-      router.refresh();
     } else {
       setMessage("Periksa email Anda untuk mengonfirmasi akun.");
     }
@@ -76,7 +76,7 @@ export default function RegisterPage() {
             <h1 className="text-xl font-black text-plum-900 pt-2">Buat Akun Baru 🌸</h1>
             <p className="text-xs text-plum-800/70">Bergabunglah dengan komunitas Kembang Berseri</p>
           </div>
-          <button type="button" onClick={signUpWithGoogle} className="w-full py-2.5 px-4 rounded-xl border border-plum-200 bg-white hover:bg-pastel-pink text-xs font-bold text-plum-900 flex items-center justify-center gap-2.5 transition-colors shadow-2xs">
+          <button type="button" onClick={signUpWithGoogle} className="w-full min-h-11 py-2.5 px-4 rounded-xl border border-plum-200 bg-white hover:bg-pastel-pink hover:border-plum-300 text-xs font-bold text-plum-900 flex items-center justify-center gap-2.5 transition-all cursor-pointer active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600">
             <span className="text-blue-500 font-bold">G</span><span>Daftar dengan Google</span>
           </button>
           <div className="relative flex items-center justify-center">
@@ -88,13 +88,13 @@ export default function RegisterPage() {
               <label htmlFor="email" className="block text-xs font-bold text-plum-900 mb-1">Email</label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-plum-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input id="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="contoh@email.com" className="w-full pl-10 pr-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600" />
+                <input id="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="contoh@email.com" className="w-full pl-10 pr-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600" />
               </div>
             </div>
             <div>
               <label htmlFor="password" className="block text-xs font-bold text-plum-900 mb-1">Kata Sandi</label>
               <div className="relative">
-                <input id="password" type={showPassword ? "text" : "password"} required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Min. 8 karakter" className="w-full pl-4 pr-12 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600" />
+                <input id="password" type={showPassword ? "text" : "password"} required minLength={8} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Min. 8 karakter" className="w-full pl-4 pr-12 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600" />
                 <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} aria-pressed={showPassword} title={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex ui-tap items-center justify-center rounded-full text-plum-700 hover:bg-plum-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-700">
                   <IconSwap active={showPassword} on={<EyeOff className="h-4 w-4" />} off={<Eye className="h-4 w-4" />} />
                 </button>
@@ -106,8 +106,8 @@ export default function RegisterPage() {
             </label>
             {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
             {message && <p role="status" className="text-xs text-green-700">{message}</p>}
-            <button type="submit" disabled={pending} className="w-full py-3 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-sm transition-all">
-              {pending ? "Memproses..." : "Daftar"}
+            <button type="submit" disabled={pending} className="w-full min-h-11 py-3 rounded-full bg-plum-600 hover:bg-plum-700 hover:shadow-md disabled:bg-plum-300 disabled:cursor-not-allowed text-white font-bold text-xs transition-all cursor-pointer active:scale-[0.99] inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600">
+              {pending ? <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /><span>Memproses...</span></> : "Daftar"}
             </button>
           </form>
           <div className="text-center text-xs text-plum-800/70 pt-2 border-t border-plum-50">

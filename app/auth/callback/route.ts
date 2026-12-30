@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isAdminEmail } from "@/lib/auth/roles";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const next = request.nextUrl.searchParams.get("next");
-  const destination = next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
+  let destination = next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
     ? next
     : "/dashboard";
   const isPasswordReset = destination === "/reset-password";
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest) {
         provider,
       });
       if (loginError) console.error("Failed to record login history");
+      if (await isAdminEmail(user.email ?? "") && (destination === "/dashboard" || destination.startsWith("/dashboard/"))) {
+        destination = "/admin";
+      }
     }
   }
 

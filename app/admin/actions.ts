@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { getAdminDb } from "@/lib/auth/admin";
+import { getAdminContext, getAdminDb } from "@/lib/auth/admin";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -69,8 +69,11 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
     } catch {
       return { success: false, message: "URL gambar tidak valid." };
     }
-    if (name.length < 2 || name.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      return { success: false, message: "Nama atau slug produk tidak valid." };
+    if (name.length < 2 || name.length > 120) {
+      return { success: false, message: "Nama produk harus 2–120 karakter." };
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return { success: false, message: "Slug URL tidak valid." };
     }
     if (!isAllowedProductImageUrl(imageUrl, url) || input.harga < 0 || !Number.isInteger(input.harga) || input.stockQuantity < 0 || !Number.isInteger(input.stockQuantity)) {
       return { success: false, message: "Harga, stok, atau URL gambar tidak valid." };
@@ -238,15 +241,40 @@ export async function updateOrderStatus(id: string, status: string): Promise<Adm
   }
 }
 
-export async function updatePaymentStatus(id: string, status: "unpaid" | "paid"): Promise<AdminActionResult> {
+export async function updatePaymentStatus(id: string, status: "unpaid" | "paid", reason: string): Promise<AdminActionResult> {
+  if (typeof reason !== "string") return { success: false, message: "Alasan perubahan status wajib diisi (3-300 karakter)." };
+  const trimmedReason = reason.trim();
+  if (trimmedReason.length < 3 || trimmedReason.length > 300) {
+    return { success: false, message: "Alasan perubahan status wajib diisi (3-300 karakter)." };
+  }
   try {
-    const db = await getAdminDb();
-    const { error } = await db.rpc("admin_update_payment_status", { p_order_id: id, p_status: status });
+    const { db, email } = await getAdminContext();
+    const { error } = await db.rpc("admin_update_payment_status", {
+      p_order_id: id,
+      p_status: status,
+      p_admin_email: email,
+      p_reason: trimmedReason,
+    });
     if (error) return { success: false, message: "Status pembayaran gagal diperbarui." };
     if (status === "paid") await sendOrderInvoice(id);
     revalidatePath("/admin");
     revalidatePath("/dashboard");
     return { success: true, message: "Status pembayaran diperbarui." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}
+
+export async function updateTrackingNumber(id: string, trackingNumber: string): Promise<AdminActionResult> {
+  const value = trackingNumber.trim();
+  if (value.length > 100) return { success: false, message: "Nomor resi maksimal 100 karakter." };
+  try {
+    const db = await getAdminDb();
+    const { error } = await db.from("orders").update({ tracking_number: value || null }).eq("id", id);
+    if (error) return { success: false, message: "Nomor resi gagal disimpan." };
+    revalidatePath("/admin/pesanan");
+    revalidatePath("/dashboard/pesanan");
+    return { success: true, message: value ? "Nomor resi disimpan." : "Nomor resi dihapus." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }

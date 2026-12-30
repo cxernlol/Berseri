@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Star, ShoppingCart, Heart } from "lucide-react";
+import { Check, Star, ShoppingCart, Heart } from "lucide-react";
 import { Product } from "@/types";
 import { formatRupiah } from "@/lib/utils";
 import { canOptimizeProductImage } from "@/lib/products/product-image";
-import { useAddToCart } from "@/context/CartContext";
+import { useAddToCart, useCart } from "@/context/CartContext";
 import { useToast } from "@/components/ui/Toast";
 
 interface ProductCardProps {
@@ -16,10 +16,17 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const addToCart = useAddToCart();
+  const { openCart } = useCart();
   const { showToast } = useToast();
   const [isLiked, setIsLiked] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const soldOut = product.stockTracked && (product.stockQuantity ?? 0) < 1;
   const lowStock = product.stockTracked && (product.stockQuantity ?? 0) > 0 && (product.stockQuantity ?? 0) < 10;
+
+  useEffect(() => () => {
+    for (const timer of timersRef.current) clearTimeout(timer);
+  }, []);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -32,7 +39,13 @@ export function ProductCard({ product }: ProductCardProps) {
       showToast("Stok produk tidak mencukupi.", "error");
       return;
     }
+    for (const timer of timersRef.current) clearTimeout(timer);
+    setJustAdded(true);
     showToast(`"${product.nama}" ditambahkan ke keranjang!`, "success");
+    timersRef.current = [
+      setTimeout(() => openCart(), 320),
+      setTimeout(() => setJustAdded(false), 1200),
+    ];
   };
 
   const handleToggleLike = (e: React.MouseEvent) => {
@@ -78,7 +91,7 @@ export function ProductCard({ product }: ProductCardProps) {
               type="button"
               onClick={handleToggleLike}
               className="absolute top-3 right-3 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform ui-press"
-              aria-label="Simpan ke wishlist"
+              aria-label={isLiked ? `Hapus ${product.nama} dari wishlist` : `Simpan ${product.nama} ke wishlist`}
               aria-pressed={isLiked}
             >
               <Heart
@@ -106,7 +119,7 @@ export function ProductCard({ product }: ProductCardProps) {
           {/* Info Konten */}
           <div className="p-4 sm:p-5 flex flex-col flex-grow justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-plum-900 line-clamp-2 group-hover:text-plum-600 transition-colors">
+              <h3 data-no-translate className="text-base font-bold text-plum-900 line-clamp-2 group-hover:text-plum-600 transition-colors">
                 {product.nama}
               </h3>
 
@@ -143,11 +156,15 @@ export function ProductCard({ product }: ProductCardProps) {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={Boolean(soldOut)}
-                className="relative z-20 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white transition-colors duration-200 ui-press shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800"
-                aria-label={`Tambah ${product.nama} ke keranjang`}
+                className={`relative z-20 grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors duration-200 ui-press shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800 ${
+                  justAdded
+                    ? "bg-emerald-600 text-white"
+                    : "bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white"
+                }`}
+                aria-label={justAdded ? `Tambah ${product.nama} lagi ke keranjang (sudah ditambahkan)` : `Tambah ${product.nama} ke keranjang`}
                 title="Tambah ke Keranjang"
               >
-                <ShoppingCart className="w-4 h-4" />
+                {justAdded ? <Check className="w-4 h-4" /> : <ShoppingCart className="w-4 h-4" />}
               </button>
             </div>
           </div>

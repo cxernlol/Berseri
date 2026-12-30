@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { useLanguage } from "@/components/language/LanguageProvider";
@@ -27,20 +28,36 @@ export function SalesReportView({ orders, summary, filters, pageSize }: {
   const exportParams = params();
   exportParams.set("lang", language);
   const pages = Math.max(1, Math.ceil(summary.count / pageSize));
+  const [dateError, setDateError] = useState(() =>
+    filters.from && filters.to && filters.to < filters.from
+      ? "Tanggal akhir tidak boleh lebih awal dari tanggal awal."
+      : ""
+  );
+  function validateDates(event: React.FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    const from = String(new FormData(form).get("from") ?? "");
+    const to = String(new FormData(form).get("to") ?? "");
+    if (from && to && to < from) {
+      event.preventDefault();
+      setDateError("Tanggal akhir tidak boleh lebih awal dari tanggal awal.");
+      return;
+    }
+    setDateError("");
+  }
   return <div className="space-y-6">
     <section className="rounded-3xl border border-plum-100 bg-white p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-plum-900">Laporan Penjualan</h2>
         <a href={`/api/admin/sales-export?${exportParams}`} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700">
-          <Download aria-hidden="true" className="h-4 w-4" /> Ekspor Excel (.csv)
+          <Download aria-hidden="true" className="h-4 w-4" /> Ekspor Excel (.xlsx)
         </a>
       </div>
-      <form action="/admin/laporan" method="get" className="grid items-end gap-3 sm:grid-cols-4">
+      <form action="/admin/laporan" method="get" onSubmit={validateDates} className="grid items-end gap-3 sm:grid-cols-4">
         <label className="space-y-1 text-xs font-semibold">Dari Tanggal
-          <input type="date" name="from" defaultValue={filters.from} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
+          <input type="date" name="from" defaultValue={filters.from} onChange={() => setDateError("")} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
         </label>
         <label className="space-y-1 text-xs font-semibold">Sampai Tanggal
-          <input type="date" name="to" defaultValue={filters.to} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
+          <input type="date" name="to" defaultValue={filters.to} onChange={() => setDateError("")} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
         </label>
         <label className="space-y-1 text-xs font-semibold">Status Pembayaran
           <select name="payment" defaultValue={filters.payment} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5">
@@ -49,6 +66,7 @@ export function SalesReportView({ orders, summary, filters, pageSize }: {
           </select>
         </label>
         <button className="min-h-10 rounded-xl border border-plum-300 px-4 text-xs font-bold text-plum-800 hover:bg-plum-50">Terapkan filter</button>
+        {dateError ? <p role="alert" className="text-xs font-semibold text-red-800 sm:col-span-4">{dateError}</p> : null}
       </form>
     </section>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

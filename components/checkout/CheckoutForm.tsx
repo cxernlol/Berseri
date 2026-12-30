@@ -19,6 +19,7 @@ import {
 import { useCart } from "@/context/CartContext";
 import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
+import { MotionButton } from "@/components/ui/MotionButton";
 import { useLanguage } from "@/components/language/LanguageProvider";
 
 const DELIVERY_CITIES = [
@@ -512,6 +513,7 @@ export function CheckoutForm() {
     : cityLabel(form.kota);
   const selectCity = (city: string, regency?: string) => {
     setForm((previous) => ({ ...previous, kota: city, kabupaten: regency ?? "" }));
+    setFieldErrors((current) => ({ ...current, kota: "" }));
     cityButtonRef.current?.focus();
     setCityMenuOpen(false);
     setCitySearch("");
@@ -535,6 +537,10 @@ export function CheckoutForm() {
   const [bank, setBank] = useState<"bca" | "bni" | "bri" | "permata">("bca");
   const attemptId = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [checkoutError, setCheckoutError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [orderComplete, setOrderComplete] = useState<{
     orderNumber: string;
@@ -670,7 +676,7 @@ export function CheckoutForm() {
               <span className="text-xl sm:text-2xl font-mono font-extrabold text-plum-900 tracking-wider">
                 {orderComplete.vaNumber}
               </span>
-              <button
+              <MotionButton
                 type="button"
                 onClick={() => {
                   void navigator.clipboard.writeText(orderComplete.vaNumber!);
@@ -680,7 +686,7 @@ export function CheckoutForm() {
                 className="p-2 rounded-lg bg-white border border-plum-200 text-plum-700 hover:bg-pastel-pink cursor-pointer"
               >
                 <Copy className="w-4 h-4" />
-              </button>
+              </MotionButton>
             </div>
             <PaymentExpiryNotice expiresAt={orderComplete.expiryAt} paid={orderComplete.paid} failed={orderComplete.failed} />
           </div>
@@ -722,6 +728,7 @@ export function CheckoutForm() {
         {!orderComplete.paid && !orderComplete.failed && !orderComplete.vaNumber && !orderComplete.qrUrl && !orderComplete.snapToken && (
           <div className="space-y-3 rounded-2xl border border-plum-200 p-4 text-sm">
             <p>Pesanan sudah tersimpan. Jika instruksi belum muncul, coba pembayaran lagi untuk pesanan ini.</p>
+            {paymentError ? <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{paymentError}</p> : null}
             <button type="button" disabled={isSubmitting} onClick={async () => {
               setIsSubmitting(true);
               try { await preparePayment(orderComplete.orderNumber, orderComplete.orderId); }
@@ -739,7 +746,7 @@ export function CheckoutForm() {
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           {!orderComplete.paid && !orderComplete.failed && (
-            <button
+            <MotionButton
               type="button"
               disabled={isCheckingStatus}
               onClick={() => void checkPaymentStatus(orderComplete.orderNumber, orderComplete.orderId)}
@@ -747,7 +754,7 @@ export function CheckoutForm() {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? "animate-spin" : ""}`} />
               <span>{isCheckingStatus ? "Memeriksa..." : "Cek Status Pembayaran"}</span>
-            </button>
+            </MotionButton>
           )}
           {!orderComplete.paid && !orderComplete.failed && orderComplete.snapToken && (
             <button
@@ -786,6 +793,7 @@ export function CheckoutForm() {
   };
 
   const preparePayment = async (orderNumber: string, orderId: string) => {
+    setPaymentError("");
     try {
       const response = await fetch("/api/midtrans/charge", {
         method: "POST",
@@ -805,7 +813,9 @@ export function CheckoutForm() {
       } : previous);
       showToast("Instruksi pembayaran siap.", "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Koneksi pembayaran gagal. Coba lagi.", "error");
+      const message = error instanceof Error ? error.message : "Koneksi pembayaran gagal. Coba lagi.";
+      setPaymentError(message);
+      showToast(message, "error");
     }
   };
 
@@ -843,35 +853,50 @@ export function CheckoutForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.namaLengkap.trim()) {
-      showToast("Nama lengkap wajib diisi.", "error");
-      return;
-    }
-    if (!form.nomorWhatsapp.trim() || form.nomorWhatsapp.length < 8) {
-      showToast("Nomor WhatsApp wajib diisi dengan benar.", "error");
-      return;
-    }
-    if (!form.alamatLengkap.trim()) {
-      showToast("Alamat pengiriman wajib diisi.", "error");
-      return;
-    }
-    if (!form.kota.trim()) {
-      showToast(language === "en" ? "City / Area is required." : "Kota / Area wajib dipilih.", "error");
+    if (submittingRef.current) return;
+    const errors: Record<string, string> = {};
+    if (!form.namaLengkap.trim()) errors.namaLengkap = "Nama lengkap wajib diisi.";
+    if (!form.nomorWhatsapp.trim() || form.nomorWhatsapp.replace(/\D/g, "").length < 8) errors.nomorWhatsapp = "Nomor WhatsApp minimal 8 digit.";
+    if (!form.alamatLengkap.trim()) errors.alamatLengkap = "Alamat pengiriman wajib diisi.";
+    if (!form.kota.trim()) errors.kota = language === "en" ? "City / Area is required." : "Kota / Area wajib dipilih.";
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = "Format email tidak valid.";
+    if (form.kodePos && !/^\d{5}$/.test(form.kodePos)) errors.kodePos = "Kode pos harus 5 digit.";
+    setFieldErrors(errors);
+    const firstError = Object.keys(errors)[0];
+    if (firstError) {
+      const ids: Record<string, string> = { namaLengkap: "full-name", nomorWhatsapp: "phone-number", alamatLengkap: "delivery-address", kota: "delivery-city", email: "email", kodePos: "postal-code" };
+      window.setTimeout(() => document.getElementById(ids[firstError])?.focus(), 0);
       return;
     }
 
+    submittingRef.current = true;
+    setCheckoutError("");
     setIsSubmitting(true);
     try {
       await createOrder();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.", "error");
+      const message = error instanceof Error ? error.message : "Pesanan gagal disimpan. Coba lagi.";
+      if (/nama/i.test(message)) setFieldErrors((current) => ({ ...current, namaLengkap: "Nama lengkap perlu diperbaiki." }));
+      if (/whatsapp|telepon|phone/i.test(message)) setFieldErrors((current) => ({ ...current, nomorWhatsapp: "Nomor WhatsApp perlu diperbaiki." }));
+      if (/alamat pengiriman/i.test(message)) setFieldErrors((current) => ({ ...current, alamatLengkap: "Alamat pengiriman perlu diperbaiki." }));
+      if (/email/i.test(message)) setFieldErrors((current) => ({ ...current, email: "Alamat email perlu diperbaiki." }));
+      if (/kode pos/i.test(message)) setFieldErrors((current) => ({ ...current, kodePos: "Kode pos perlu diperbaiki." }));
+      setCheckoutError(/stok/i.test(message)
+        ? "Stok berubah saat pesanan dibuat. Periksa jumlah produk lalu coba lagi."
+        : /alamat|nama|whatsapp|email/i.test(message)
+          ? "Data pemesan atau alamat perlu diperbaiki."
+          : /midtrans|pembayaran|koneksi/i.test(message)
+            ? "Gateway pembayaran sementara tidak tersedia. Coba lagi."
+            : "Pesanan gagal disimpan karena koneksi/database. Coba lagi.");
+      showToast(message, "error");
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="space-y-2">
         <span className="text-xs font-bold uppercase tracking-wider text-plum-600">
           Checkout
@@ -896,12 +921,15 @@ export function CheckoutForm() {
                 <input
                   id="full-name"
                   type="text"
-                  required
+                  autoComplete="name"
                   placeholder="Masukkan nama lengkap"
                   value={form.namaLengkap}
-                  onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
-                  className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                  aria-invalid={Boolean(fieldErrors.namaLengkap)}
+                  aria-describedby={fieldErrors.namaLengkap ? "full-name-error" : undefined}
+                  onChange={(e) => { setForm({ ...form, namaLengkap: e.target.value }); setFieldErrors((current) => ({ ...current, namaLengkap: "" })); }}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.namaLengkap ? "border-red-400" : "border-plum-200"}`}
                 />
+                {fieldErrors.namaLengkap ? <p id="full-name-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.namaLengkap}</p> : null}
               </div>
 
               <div>
@@ -911,12 +939,15 @@ export function CheckoutForm() {
                 <input
                   id="phone-number"
                   type="tel"
-                  required
+                  autoComplete="tel"
                   placeholder="0812-xxxx-xxxx"
                   value={form.nomorWhatsapp}
-                  onChange={(e) => setForm({ ...form, nomorWhatsapp: e.target.value })}
-                  className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                  aria-invalid={Boolean(fieldErrors.nomorWhatsapp)}
+                  aria-describedby={fieldErrors.nomorWhatsapp ? "phone-number-error" : undefined}
+                  onChange={(e) => { setForm({ ...form, nomorWhatsapp: e.target.value }); setFieldErrors((current) => ({ ...current, nomorWhatsapp: "" })); }}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.nomorWhatsapp ? "border-red-400" : "border-plum-200"}`}
                 />
+                {fieldErrors.nomorWhatsapp ? <p id="phone-number-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.nomorWhatsapp}</p> : null}
               </div>
 
               <div>
@@ -926,11 +957,15 @@ export function CheckoutForm() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="contoh@email.com"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
+                  onChange={(e) => { setForm({ ...form, email: e.target.value }); setFieldErrors((current) => ({ ...current, email: "" })); }}
+                  className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.email ? "border-red-400" : "border-plum-200"}`}
                 />
+                {fieldErrors.email ? <p id="email-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.email}</p> : null}
               </div>
             </div>
           </div>
@@ -949,12 +984,15 @@ export function CheckoutForm() {
                 <textarea
                   id="delivery-address"
                   rows={2}
-                  required
+                  autoComplete="street-address"
                   placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..."
                   value={form.alamatLengkap}
-                  onChange={(e) => setForm({ ...form, alamatLengkap: e.target.value })}
-                  className="w-full p-3 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                  aria-invalid={Boolean(fieldErrors.alamatLengkap)}
+                  aria-describedby={fieldErrors.alamatLengkap ? "delivery-address-error" : undefined}
+                  onChange={(e) => { setForm({ ...form, alamatLengkap: e.target.value }); setFieldErrors((current) => ({ ...current, alamatLengkap: "" })); }}
+                  className={`w-full p-3 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.alamatLengkap ? "border-red-400" : "border-plum-200"}`}
                 />
+                {fieldErrors.alamatLengkap ? <p id="delivery-address-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.alamatLengkap}</p> : null}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -984,10 +1022,11 @@ export function CheckoutForm() {
                         setCityMenuOpen(true);
                         window.setTimeout(() => citySearchRef.current?.focus());
                       }}
-                      className="w-full px-4 py-2.5 pr-10 text-left text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                      className={`w-full px-4 py-2.5 pr-10 text-left text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600 ${fieldErrors.kota ? "border-red-400" : "border-plum-200"}`}
                     >
                       {selectedCityLabel || (language === "en" ? "Select or click city/regency" : "Pilih atau klik kota/kabupaten")}
                     </button>
+                    {fieldErrors.kota ? <p role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.kota}</p> : null}
                     <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-plum-700" />
                     {cityMenuOpen ? (
                       <div
@@ -1103,9 +1142,12 @@ export function CheckoutForm() {
                     maxLength={10}
                     placeholder="Masukkan kode pos"
                     value={form.kodePos}
-                    onChange={(e) => setForm({ ...form, kodePos: e.target.value })}
-                    className="w-full px-4 py-2.5 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+                    aria-invalid={Boolean(fieldErrors.kodePos)}
+                    aria-describedby={fieldErrors.kodePos ? "postal-code-error" : undefined}
+                    onChange={(e) => { setForm({ ...form, kodePos: e.target.value }); setFieldErrors((current) => ({ ...current, kodePos: "" })); }}
+                    className={`w-full px-4 py-2.5 text-xs bg-pastel-bg border rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600 ${fieldErrors.kodePos ? "border-red-400" : "border-plum-200"}`}
                   />
+                  {fieldErrors.kodePos ? <p id="postal-code-error" role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{fieldErrors.kodePos}</p> : null}
                 </div>
               </div>
 
@@ -1200,7 +1242,7 @@ export function CheckoutForm() {
               placeholder="Contoh: 'Tolong tuliskan selamat ulang tahun di kartu untuk Mama', atau permintaan khusus lainnya..."
               value={form.catatanPesanan}
               onChange={(e) => setForm({ ...form, catatanPesanan: e.target.value })}
-              className="w-full p-3 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:border-plum-600"
+              className="w-full p-3 text-xs bg-pastel-bg border border-plum-200 rounded-xl text-plum-900 focus:outline-hidden focus:ring-2 focus:ring-plum-500/30 focus:border-plum-600"
             />
           </div>
         </div>
@@ -1259,13 +1301,14 @@ export function CheckoutForm() {
           </div>
 
           <div className="pt-1">
-            <button
+            {checkoutError ? <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{checkoutError}</p> : null}
+            <MotionButton
               type="submit"
               disabled={isSubmitting}
               className="w-full py-3.5 rounded-full bg-plum-600 hover:bg-plum-700 disabled:bg-plum-300 text-white font-bold text-xs shadow-md transition-all ui-press"
             >
               {isSubmitting ? "Memproses..." : "Buat Pesanan"}
-            </button>
+            </MotionButton>
 
           </div>
 
