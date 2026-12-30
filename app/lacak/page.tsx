@@ -4,7 +4,7 @@ import { Footer } from "@/components/common/Footer";
 import { OrderTracker } from "@/components/orders/OrderTracker";
 
 export const metadata = {
-  title: "Lacak Pesanan & Pengiriman - Kembang Berseri",
+  title: "Lacak Pesanan & Pengiriman",
   description: "Lacak status pesanan dan nomor resi pengiriman buket bunga Kembang Berseri.",
 };
 
