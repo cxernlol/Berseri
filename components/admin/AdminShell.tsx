@@ -40,10 +40,10 @@ export function AdminShell({ email, sidebarContent, children }: { email: string;
             </Link>
           </div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-8 lg:px-10">
-          <header className="mb-6 flex flex-col gap-4 border-b border-plum-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard toko</h1><p className="mt-1 text-sm text-plum-800/75">Kelola pesanan, katalog, stok, dan pelanggan.</p></div>
-            <div className="flex items-center gap-3"><LanguageSwitcher /><span className="hidden max-w-52 truncate rounded-full border border-plum-100 bg-white px-4 py-2 text-xs font-medium text-plum-800/75 sm:inline-block">{email}</span><div className="lg:hidden"><DashboardSignOut /></div></div>
+        <main className="min-w-0 flex-1 px-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:py-8 lg:px-10">
+          <header className="mb-3 flex flex-col gap-3 border-b border-plum-100 pb-3.5 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pb-5">
+            <div><h1 className="text-xl font-bold tracking-tight sm:text-3xl">Dashboard toko</h1><p className="mt-0.5 text-xs text-plum-800/75 sm:mt-1 sm:text-sm">Kelola pesanan, katalog, stok, pelanggan, dan konten.</p></div>
+            <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start"><LanguageSwitcher /><span className="hidden max-w-52 truncate rounded-full border border-plum-100 bg-white px-4 py-2 text-xs font-medium text-plum-800/75 sm:inline-block">{email}</span><div className="lg:hidden"><DashboardSignOut /></div></div>
           </header>
           <AdminNavigation mobile />
           {children}

@@ -37,7 +37,7 @@ export function PaymentStatusCheckButton({ orderNumber, orderId }: { orderNumber
     }
   }
 
-  return <button type="button" disabled={checking} onClick={() => void check()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-plum-200 px-3 text-[11px] font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">
+  return <button type="button" disabled={checking} onClick={() => void check()} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-plum-200 px-3 text-[11px] font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50 sm:min-h-9 sm:w-auto sm:justify-start">
     <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
     {checking ? "Memeriksa..." : "Cek status pembayaran"}
   </button>;

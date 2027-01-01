@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { Phone, MapPin, Clock, Heart } from "lucide-react";
+import { Phone, Clock, Heart } from "lucide-react";
+import { STORE_CONTACT } from "@/lib/site";
 
 function InstagramIcon({ className }: { className?: string }) {
   return (
@@ -135,25 +136,26 @@ export function Footer() {
               <li className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
                 <a
-                  href="tel:+6281234567890"
+                  href={STORE_CONTACT.phoneHref}
                   className="hover:text-white transition-colors"
                 >
-                  +62 812-3456-7890
+                  {STORE_CONTACT.phoneLabel}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <InstagramIcon className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-                <span className="hover:text-white cursor-pointer transition-colors">
-                  @kembangberseri
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-                <span>Jl. Bunga Indah No. 12, Bandung, Jawa Barat</span>
+                <a
+                  href={STORE_CONTACT.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  {STORE_CONTACT.instagramHandle}
+                </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-                <span>Senin–Sabtu, 08.00–20.00 WIB</span>
+                <span>{STORE_CONTACT.openingHoursLabel}</span>
               </li>
             </ul>
           </div>

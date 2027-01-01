@@ -1,23 +1,42 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
+
+const ORDER_NUMBER_PATTERN = /^KB-\d{8}-[A-F0-9]{12}$/i;
+// Excludes % and _ so values cannot act as wildcards in the lookup below.
+const TRACKING_NUMBER_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,63}$/i;
+const ORDER_FIELDS =
+  "order_number, status, payment_status, tracking_number, delivery_city, delivery_date, delivery_time, created_at, status_history:order_status_history(status, changed_at), items:order_items(quantity)";
 
 export async function GET(request: Request) {
-  const orderNumber = new URL(request.url).searchParams.get("orderNumber")?.trim().toUpperCase() ?? "";
-  if (!orderNumber || orderNumber.length > 64 || !/^[A-Z0-9-]+$/.test(orderNumber)) {
-    return NextResponse.json({ error: "Format nomor pesanan tidak valid." }, { status: 400 });
+  const limited = await enforceRateLimits([
+    { bucket: "orders:track", subject: getClientIp(request), limit: 30, windowSeconds: 60 },
+  ]);
+  if (limited) return limited;
+
+  const params = new URL(request.url).searchParams;
+  const raw = (params.get("orderNumber") ?? params.get("q") ?? "").trim();
+  const isOrderNumber = ORDER_NUMBER_PATTERN.test(raw);
+  const isTrackingNumber = !isOrderNumber && TRACKING_NUMBER_PATTERN.test(raw);
+  if (!raw || raw.length > 100 || (!isOrderNumber && !isTrackingNumber)) {
+    return NextResponse.json({ error: "Format nomor pesanan atau resi tidak valid." }, { status: 400 });
   }
 
-  const { data: order, error } = await createSupabaseAdminClient()
+  const base = createSupabaseAdminClient()
     .from("orders")
-    .select("order_number, status, payment_status, tracking_number, delivery_city, delivery_date, delivery_time, created_at, status_history:order_status_history(status, changed_at), items:order_items(quantity)")
-    .eq("order_number", orderNumber)
+    .select(ORDER_FIELDS);
+  const { data: order, error } = await (isOrderNumber
+    ? base.ilike("order_number", raw)
+    : base.ilike("tracking_number", raw)
+  )
+    .limit(1)
     .maybeSingle();
 
   if (error) {
     return NextResponse.json({ error: "Gagal melacak pesanan." }, { status: 503 });
   }
   if (!order) {
-    return NextResponse.json({ error: "Nomor pesanan tidak ditemukan." }, { status: 404 });
+    return NextResponse.json({ error: "Nomor pesanan atau resi tidak ditemukan." }, { status: 404 });
   }
 
   const history = [...(order.status_history ?? [])].sort(

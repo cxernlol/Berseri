@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, midtransAuthHeader, MIDTRANS_PAYMENT_EXPIRY_MINUTES, parseMidtransExpiryTime } from "@/lib/midtrans";
 import { isOrderToken } from "@/lib/order-access";
 import { readJson } from "@/lib/read-json";
+import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
 
 const ALLOWED_BANKS = new Set(["bca", "bni", "bri", "permata"]);
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -21,6 +22,11 @@ export async function POST(request: Request) {
   const { serverKey, coreApiUrl } = getMidtransConfig();
   if (!serverKey) return fail("Midtrans belum dikonfigurasi.", 503);
 
+  const ipLimited = await enforceRateLimits([
+    { bucket: "midtrans:charge:ip", subject: getClientIp(request), limit: 20, windowSeconds: 600 },
+  ]);
+  if (ipLimited) return ipLimited;
+
   let orderNumber = "";
   let orderId = "";
   let bank = "bca";
@@ -35,6 +41,11 @@ export async function POST(request: Request) {
     return fail("Permintaan tidak valid.", 400);
   }
   if (!orderNumber || orderNumber.length > 64 || !orderId) return fail("Pesanan tidak valid.", 400);
+
+  const orderLimited = await enforceRateLimits([
+    { bucket: "midtrans:charge:order", subject: `${orderNumber}:${orderId}`, limit: 10, windowSeconds: 600 },
+  ]);
+  if (orderLimited) return orderLimited;
 
   const { data: order, error } = await createSupabaseAdminClient()
     .from("orders")

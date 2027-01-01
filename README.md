@@ -9,7 +9,7 @@ Toko buket bunga berbasis web dengan Next.js 16, Supabase, Midtrans Core API, Re
 - **Katalog:** pencarian server-side, filter kategori dan harga, serta detail produk.
 - **Pemesanan:** keranjang, checkout, pembayaran Midtrans (Transfer Bank VA & QRIS), dan riwayat pesanan.
 - **Akun:** login, daftar, pemulihan kata sandi, dan pengaturan profil via Supabase Auth.
-- **Dashboard admin:** pengelolaan produk dan stok, pesanan, pelanggan, serta laporan penjualan dengan ekspor Excel (`.xlsx`).
+- **Dashboard admin:** pengelolaan produk dan stok, pesanan, pelanggan, konten beranda (hero slider) dan galeri Tentang Kami, serta laporan penjualan dengan ekspor Excel (`.xlsx`).
 - **Email:** invoice pembayaran otomatis via Resend untuk pengguna yang login.
 
 ## Menjalankan secara lokal
@@ -35,6 +35,7 @@ Buat `.env.local` di root proyek:
 | `RESEND_API_KEY` | API key Resend untuk invoice |
 | `RESEND_FROM_EMAIL` | Alamat pengirim domain terverifikasi (mis. `Kembang Berseri <invoice@kembangberseri.my.id>`) |
 | `CRON_SECRET` | Secret acak untuk `/api/cron/*` |
+| `NEXT_PUBLIC_ALLOW_INDEXING` | `true` hanya saat siap diluncurkan & diindeks Google; kosong/`false` = seluruh situs `noindex` dan `robots.txt` memblokir crawler |
 
 Jalankan dev server:
 

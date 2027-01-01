@@ -10,6 +10,7 @@ export function AdminDataError({ section }: { section: string }) {
     produk: "products",
     pelanggan: "customers",
     laporan: "reports",
+    konten: "content",
   };
   const title = language === "en"
     ? `${englishSections[section] ?? section} data is unavailable`

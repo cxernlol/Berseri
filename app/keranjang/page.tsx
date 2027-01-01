@@ -4,8 +4,12 @@ import { Footer } from "@/components/common/Footer";
 import { CartView } from "@/components/cart/CartView";
 
 export const metadata = {
-  title: "Keranjang Belanja - Kembang Berseri Bandung",
+  title: "Keranjang Belanja",
   description: "Lihat dan selesaikan pesanan rangkaian buket bunga segar impianmu.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function CartPage() {

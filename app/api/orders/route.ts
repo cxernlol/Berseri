@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { readJson } from "@/lib/read-json";
 import { isOrderToken } from "@/lib/order-access";
 import { reconcileExpiredOrders } from "@/lib/payment-reconciliation";
+import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
 
 type OrderRequest = {
   attemptId?: string;
@@ -25,6 +26,11 @@ export async function POST(request: Request) {
   if (Number(request.headers.get("content-length") ?? 0) > 64_000) {
     return fail("Permintaan pesanan terlalu besar.", 413);
   }
+
+  const limited = await enforceRateLimits([
+    { bucket: "orders:create", subject: getClientIp(request), limit: 10, windowSeconds: 600 },
+  ]);
+  if (limited) return limited;
 
   let body: OrderRequest;
   try {

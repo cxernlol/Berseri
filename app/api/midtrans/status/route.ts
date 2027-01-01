@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMidtransConfig, isMidtransPaid, midtransAuthHeader } from "@/lib/midtrans";
 import { sendOrderInvoice } from "@/lib/invoice-email";
 import { isOrderToken } from "@/lib/order-access";
+import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
   const { serverKey, coreApiUrl } = getMidtransConfig();
@@ -14,6 +15,12 @@ export async function GET(request: Request) {
   if (!orderNumber || orderNumber.length > 64 || !isOrderToken(orderId)) {
     return NextResponse.json({ error: "Nomor pesanan tidak valid." }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits([
+    { bucket: "midtrans:status:ip", subject: getClientIp(request), limit: 120, windowSeconds: 300 },
+    { bucket: "midtrans:status:order", subject: `${orderNumber}:${orderId}`, limit: 60, windowSeconds: 300 },
+  ]);
+  if (limited) return limited;
 
   const db = createSupabaseAdminClient();
   const { data: order, error } = await db

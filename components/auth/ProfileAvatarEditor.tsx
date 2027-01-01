@@ -75,18 +75,18 @@ export function ProfileAvatarEditor({ username, avatarPath, fallbackUrl }: { use
   }
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-plum-200 bg-pastel-bg text-3xl font-bold uppercase text-plum-700">
+    <div className="flex shrink-0 flex-col items-center">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-plum-200 bg-pastel-bg text-2xl font-bold uppercase text-plum-700 sm:h-24 sm:w-24 sm:text-3xl">
         {imageUrl ? <Image src={imageUrl} alt={`Foto profil ${username}`} width={96} height={96} unoptimized className="h-full w-full object-cover" /> : username.slice(0, 1)}
       </div>
-      <div className="mt-3 flex items-center gap-3 text-xs font-semibold">
-        <label className="inline-flex cursor-pointer items-center gap-1 text-plum-700 hover:text-plum-900">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-semibold sm:mt-3 sm:text-xs">
+        <label className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-plum-700 hover:text-plum-900">
           <ImagePlus aria-hidden="true" className="h-4 w-4" />{busy ? "Mengunggah..." : path ? "Ubah foto" : "Tambah foto"}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={upload} />
         </label>
-        {path ? <button type="button" disabled={busy} onClick={remove} className="inline-flex items-center gap-1 text-plum-800/60 hover:text-red-700 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button> : null}
+        {path ? <button type="button" disabled={busy} onClick={remove} className="inline-flex min-h-9 items-center gap-1 text-plum-800/60 hover:text-red-700 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Hapus</button> : null}
       </div>
-      <p className="mt-1 text-[10px] text-plum-800/50">JPG, PNG, WebP · maks. 2 MB</p>
+      <p className="mt-0.5 text-[10px] text-plum-800/50">JPG, PNG, WebP · maks. 2 MB</p>
     </div>
   );
 }

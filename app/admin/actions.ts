@@ -6,6 +6,8 @@ import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProductImagePath, isAllowedProductImageUrl, productImageBucket } from "@/lib/products/product-image";
+import { collectSiteImageUrls, defaultSiteContent, normalizeSiteContent, validateSiteContentInput, type SiteContent } from "@/lib/site-content";
+import { getSiteAssetPath, siteAssetBucket } from "@/lib/site-assets";
 import type { ProductCategory } from "@/types";
 import { sendOrderInvoice } from "@/lib/invoice-email";
 
@@ -108,7 +110,7 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
       : db.from("products").insert({
           id: crypto.randomUUID(),
           ...fields,
-          rating: 5,
+          rating: 0,
           review_count: 0,
           reviews: [],
           is_active: true,
@@ -212,6 +214,7 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
       revalidatePath("/admin");
       return { success: true, message: makeAdmin ? "Admin utama berhasil diturunkan menjadi admin." : "Admin utama berhasil diturunkan menjadi pengguna." };
     }
+
     if (makeAdmin) {
       const { error } = await db.from("admin_users").upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
       if (error) return { success: false, message: "Role admin gagal diberikan." };
@@ -225,6 +228,28 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
+}
+
+export async function loadAdminCustomerCRMDetail(customerRecordId: string | null, guestPhone: string | null) {
+  const db = await getAdminDb();
+  let query = db.from("orders")
+    .select("order_number, status, payment_status, total_amount, created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  query = customerRecordId ? query.eq("customer_id", customerRecordId) : query.is("customer_id", null).eq("customer_phone_snapshot", guestPhone ?? "");
+  const { data, error } = await query;
+  if (error) throw error;
+  return {
+    orders: (data ?? []).map((order) => ({
+      orderNumber: order.order_number,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      total: order.total_amount,
+      createdAt: order.created_at,
+    })),
+    totalSpent: (data ?? []).reduce((sum, order) => sum + order.total_amount, 0),
+    lastOrderAt: data?.[0]?.created_at ?? null,
+  };
 }
 
 export async function updateOrderStatus(id: string, status: string): Promise<AdminActionResult> {
@@ -260,6 +285,56 @@ export async function updatePaymentStatus(id: string, status: "unpaid" | "paid",
     revalidatePath("/admin");
     revalidatePath("/dashboard");
     return { success: true, message: "Status pembayaran diperbarui." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}
+
+export async function saveSiteContent(input: SiteContent): Promise<AdminActionResult> {
+  const validation = validateSiteContentInput(input);
+  if (!validation.ok) return { success: false, message: validation.message };
+  try {
+    const db = await getAdminDb();
+    const { data: existing, error: existingError } = await db.from("site_content")
+      .select("hero_slides, about_story_image, about_story_alt, about_gallery")
+      .eq("id", "main")
+      .maybeSingle();
+    if (existingError) return { success: false, message: "Konten situs gagal dimuat." };
+    const previous = existing
+      ? normalizeSiteContent({
+          heroSlides: existing.hero_slides,
+          aboutStoryImage: existing.about_story_image,
+          aboutStoryAlt: existing.about_story_alt,
+          aboutGallery: existing.about_gallery,
+        })
+      : normalizeSiteContent(defaultSiteContent);
+    const { content } = validation;
+    const { error } = await db.from("site_content").upsert({
+      id: "main",
+      hero_slides: content.heroSlides,
+      about_story_image: content.aboutStoryImage,
+      about_story_alt: content.aboutStoryAlt,
+      about_gallery: content.aboutGallery,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (error) return { success: false, message: "Konten situs gagal disimpan." };
+
+    updateTag("site-content");
+    revalidatePath("/");
+    revalidatePath("/tentang");
+    revalidatePath("/admin/konten");
+
+    const usedAssetPaths = new Set(collectSiteImageUrls(content).map(getSiteAssetPath).filter((path): path is string => Boolean(path)));
+    const unusedAssetPaths = [...new Set(collectSiteImageUrls(previous).map(getSiteAssetPath).filter((path): path is string => Boolean(path)))]
+      .filter((path) => !usedAssetPaths.has(path));
+    if (unusedAssetPaths.length) {
+      try {
+        await db.storage.from(siteAssetBucket).remove(unusedAssetPaths);
+      } catch {
+        // Orphaned files can be cleaned up manually; content is already saved.
+      }
+    }
+    return { success: true, message: "Konten situs berhasil disimpan." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }

@@ -5,7 +5,24 @@ import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { jakartaDay } from "@/lib/sales-report-filters";
+import { defaultSiteContent, normalizeSiteContent, type SiteContent } from "@/lib/site-content";
 import type { AdminCustomer, AdminOrder, AdminProduct } from "@/components/admin/AdminWorkspace";
+
+export async function loadAdminSiteContent(): Promise<SiteContent> {
+  const db = await getAdminDb();
+  const { data, error } = await db.from("site_content")
+    .select("hero_slides, about_story_image, about_story_alt, about_gallery")
+    .eq("id", "main")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return normalizeSiteContent(defaultSiteContent);
+  return normalizeSiteContent({
+    heroSlides: data.hero_slides,
+    aboutStoryImage: data.about_story_image,
+    aboutStoryAlt: data.about_story_alt,
+    aboutGallery: data.about_gallery,
+  });
+}
 
 export async function loadAdminProducts(): Promise<AdminProduct[]> {
   const db = await getAdminDb();
@@ -141,29 +158,90 @@ export async function loadAdminOrdersPage(options: {
 
 export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const db = await getAdminDb();
-  const [customersResult, countsResult, adminsResult] = await Promise.all([
-    db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(1000),
+  const customerRows: { id: string; auth_user_id: string | null; full_name: string; email: string | null; phone: string | null; created_at: string }[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).range(offset, offset + 999);
+    if (error) throw error;
+    customerRows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const orderRows: { customer_id: string | null; customer_name_snapshot: string | null; customer_phone_snapshot: string | null; customer_email_snapshot: string | null; total_amount: number; created_at: string }[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from("orders").select("customer_id, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, total_amount, created_at").order("created_at", { ascending: false }).range(offset, offset + 999);
+    if (error) throw error;
+    orderRows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const [countsResult, adminsResult] = await Promise.all([
     db.from("customer_order_counts").select("customer_id, order_count"),
     db.from("admin_users").select("email, is_primary_admin"),
   ]);
-  if (customersResult.error || countsResult.error || adminsResult.error) throw customersResult.error ?? countsResult.error ?? adminsResult.error;
+  if (countsResult.error || adminsResult.error) throw countsResult.error ?? adminsResult.error;
   const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
   const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
-  return (customersResult.data ?? [])
+  const orderTotals = new Map<string, { total: number; lastAt: string | null }>();
+  const guestOrders = new Map<string, { name: string; email: string | null; phone: string; createdAt: string; lastAt: string; orderCount: number; total: number }>();
+  for (const order of orderRows) {
+    if (order.customer_id) {
+      const current = orderTotals.get(order.customer_id) ?? { total: 0, lastAt: null };
+      orderTotals.set(order.customer_id, { total: current.total + order.total_amount, lastAt: current.lastAt ?? order.created_at });
+    } else {
+      const phone = order.customer_phone_snapshot?.trim() ?? "";
+      const email = order.customer_email_snapshot?.trim().toLowerCase() ?? "";
+      const key = phone.replace(/\D/g, "") || email;
+      if (!key) continue;
+      const current = guestOrders.get(key);
+      const createdAt = current?.createdAt && current.createdAt < order.created_at ? current.createdAt : order.created_at;
+      guestOrders.set(key, {
+        name: current?.name ?? order.customer_name_snapshot ?? "Pelanggan tamu",
+        email: current?.email ?? (email || null),
+        phone: current?.phone ?? phone,
+        createdAt,
+        lastAt: current?.lastAt && current.lastAt > order.created_at ? current.lastAt : order.created_at,
+        orderCount: (current?.orderCount ?? 0) + 1,
+        total: (current?.total ?? 0) + order.total_amount,
+      });
+    }
+  }
+  const registered = customerRows
     .filter((customer) => customer.auth_user_id && !isDeveloperEmail(customer.email))
     .map((customer) => {
       const admin = customer.email ? adminsByEmail.get(customer.email.toLowerCase()) : undefined;
+      const totals = orderTotals.get(customer.id);
       return {
         id: customer.auth_user_id!,
+        customerRecordId: customer.id,
+        authUserId: customer.auth_user_id,
+        guestPhone: null,
+        accountType: "registered" as const,
         name: customer.full_name,
         email: customer.email,
         phone: customer.phone ?? "—",
         createdAt: customer.created_at,
         orderCount: counts.get(customer.id) ?? 0,
+        totalSpent: totals?.total ?? 0,
+        lastOrderAt: totals?.lastAt ?? null,
         isAdmin: Boolean(admin),
         isPrimaryAdmin: admin?.is_primary_admin ?? false,
       };
     });
+  const guests = [...guestOrders.entries()].map(([key, guest]) => ({
+    id: `guest:${key}`,
+    customerRecordId: null,
+    authUserId: null,
+    guestPhone: guest.phone,
+    accountType: "guest" as const,
+    name: guest.name,
+    email: guest.email,
+    phone: guest.phone || "—",
+    createdAt: guest.createdAt,
+    orderCount: guest.orderCount,
+    totalSpent: guest.total,
+    lastOrderAt: guest.lastAt,
+    isAdmin: false,
+    isPrimaryAdmin: false,
+  }));
+  return [...registered, ...guests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getAdminRolePermissions() {
@@ -191,10 +269,10 @@ export async function loadAdminSidebarSummary() {
 }
 
 async function loadTrend(db: Awaited<ReturnType<typeof getAdminDb>>, from: Date, until: Date) {
-  const rows: { created_at: string; status: string; payment_status: string; items: { quantity: number; stock_reserved: boolean }[] }[] = [];
+  const rows: { created_at: string; customer_id: string | null; customer_phone_snapshot: string | null; status: string; payment_status: string; items: { quantity: number; stock_reserved: boolean }[] }[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await db.from("orders")
-      .select("created_at, status, payment_status, items:order_items(quantity, stock_reserved)")
+      .select("created_at, customer_id, customer_phone_snapshot, status, payment_status, items:order_items(quantity, stock_reserved)")
       .gte("created_at", from.toISOString()).lt("created_at", until.toISOString())
       .order("created_at").order("id").range(offset, offset + 499);
     if (error) throw error;
@@ -210,16 +288,17 @@ export async function loadAdminOverview() {
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const monthStart = new Date(tomorrow);
   monthStart.setUTCDate(monthStart.getUTCDate() - 30);
-  const [orders, activeProducts, customers, pendingOrders, admins, logins, trend] = await Promise.all([
+  const [orders, activeProducts, customers, pendingOrders, trend, repeatCustomers, newCustomers, recentCustomers] = await Promise.all([
     db.from("orders").select("id", { count: "exact", head: true }),
     db.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
     db.from("customers").select("id", { count: "exact", head: true }),
     db.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_confirmation"),
-    db.from("admin_users").select("email", { count: "exact", head: true }),
-    db.from("user_logins").select("id", { count: "exact", head: true }),
     loadTrend(db, new Date(monthStart.getTime() - 7 * 3600000), new Date(tomorrow.getTime() - 7 * 3600000)),
+    db.from("customer_order_counts").select("customer_id", { count: "exact", head: true }).gt("order_count", 1),
+    db.from("customers").select("id", { count: "exact", head: true }).gte("created_at", monthStart.toISOString()),
+    db.from("customers").select("full_name, email, phone, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
-  const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, admins.error, logins.error].find(Boolean);
+  const error = [orders.error, activeProducts.error, customers.error, pendingOrders.error, repeatCustomers.error, newCustomers.error, recentCustomers.error].find(Boolean);
   if (error) throw error;
 
   const byDay = new Map<string, number>();
@@ -228,6 +307,8 @@ export async function loadAdminOverview() {
   const byHour = Array.from({ length: 24 }, () => 0);
   const soldByHour = Array.from({ length: 24 }, () => 0);
   const stockReducedByHour = Array.from({ length: 24 }, () => 0);
+  const activeCustomerIds = new Set<string>();
+  const activeGuestPhones = new Set<string>();
   const dailyStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   for (const order of trend) {
     const createdAt = new Date(order.created_at);
@@ -237,6 +318,11 @@ export async function loadAdminOverview() {
       ? 0
       : items.reduce((sum, item) => sum + item.quantity, 0);
     const stockReduced = items.reduce((sum, item) => sum + (item.stock_reserved ? item.quantity : 0), 0);
+    if (order.customer_id) activeCustomerIds.add(order.customer_id);
+    else if (order.customer_phone_snapshot) {
+      const normalizedPhone = order.customer_phone_snapshot.replace(/\D/g, "");
+      if (normalizedPhone) activeGuestPhones.add(normalizedPhone);
+    }
     byDay.set(day, (byDay.get(day) ?? 0) + 1);
     soldByDay.set(day, (soldByDay.get(day) ?? 0) + soldQuantity);
     stockReducedByDay.set(day, (stockReducedByDay.get(day) ?? 0) + stockReduced);
@@ -289,8 +375,15 @@ export async function loadAdminOverview() {
     activeProductCount: activeProducts.count ?? 0,
     customerCount: customers.count ?? 0,
     pendingOrderCount: pendingOrders.count ?? 0,
-    adminCount: admins.count ?? 0,
-    loginCount: logins.count ?? 0,
+    activeCustomerCount: activeCustomerIds.size + activeGuestPhones.size,
+    repeatCustomerCount: repeatCustomers.count ?? 0,
+    newCustomerCount: newCustomers.count ?? 0,
+    recentCustomers: (recentCustomers.data ?? []).map((customer) => ({
+      name: customer.full_name,
+      email: customer.email,
+      phone: customer.phone ?? "—",
+      createdAt: customer.created_at,
+    })),
     charts: { daily: chartDaily, weekly: chartWeekly, monthly: chartMonthly },
   };
 }

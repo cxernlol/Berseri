@@ -4,8 +4,12 @@ import { Footer } from "@/components/common/Footer";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 
 export const metadata = {
-  title: "Checkout Pesanan - Kembang Berseri Bandung",
+  title: "Checkout Pesanan",
   description: "Lengkapi data pengiriman dan pilih metode pembayaran pesanan buket bungamu.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function CheckoutPage() {

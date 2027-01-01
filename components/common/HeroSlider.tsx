@@ -4,47 +4,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { defaultSiteContent, type HeroSlide } from "@/lib/site-content";
 
-export interface SlideData {
-  id: number;
-  subtitle: string;
-  title: string;
-  buttonText: string;
-  buttonLink: string;
-  image: string;
-  alt: string;
-}
-
-// Data slide hero - mudah diedit atau ditambah
-export const HERO_SLIDES: SlideData[] = [
-  {
-    id: 1,
-    subtitle: "RANGKAIAN BUNGA SEGAR & ABADI",
-    title: "Keindahan di Setiap Kelopak",
-    buttonText: "LIHAT KATALOG",
-    buttonLink: "#katalog",
-    image: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=1920&q=85",
-    alt: "Keindahan di Setiap Kelopak - Kembang Berseri",
-  },
-  {
-    id: 2,
-    subtitle: "UNTUK MOMEN SPESIAL BERHARGA",
-    title: "Buket & Dekorasi Bunga Custom",
-    buttonText: "JELAJAHI KOLEKSI",
-    buttonLink: "/katalog",
-    image: "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=1920&q=85",
-    alt: "Buket & Dekorasi Bunga Custom",
-  },
-  {
-    id: 3,
-    subtitle: "PENGIRIMAN HARI YANG SAMA BANDUNG & SEKITARNYA",
-    title: "Ungkapkan Perasaan Terdalammu",
-    buttonText: "PESAN CUSTOM",
-    buttonLink: "/katalog",
-    image: "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=1920&q=85",
-    alt: "Ungkapkan Perasaan Terdalammu",
-  },
-];
+export type SlideData = HeroSlide;
 
 interface HeroSliderProps {
   slides?: SlideData[];
@@ -52,7 +14,7 @@ interface HeroSliderProps {
 }
 
 export function HeroSlider({
-  slides = HERO_SLIDES,
+  slides = defaultSiteContent.heroSlides,
   autoSlideInterval = 5000,
 }: HeroSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -79,7 +41,7 @@ export function HeroSlider({
   }, [nextSlide, autoSlideInterval, slides.length]);
 
   return (
-    <section className="relative w-full min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
+    <section className="relative w-full min-h-[72svh] sm:min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
       {/* Background Slides */}
       {slides.map((slide, index) => {
         const isActive = index === currentIndex;

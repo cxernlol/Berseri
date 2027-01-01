@@ -77,11 +77,11 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
 
   return <section aria-labelledby="purchase-history-heading">
     <RealtimeOrderSync />
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 id="purchase-history-heading" className="text-3xl font-bold text-plum-900">Riwayat Pesanan</h1>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/lacak" className="inline-flex min-h-11 items-center rounded-xl border border-plum-200 bg-white px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Lacak pesanan</Link>
-        <Link href="/dashboard/pengaturan" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">Pengaturan akun</Link>
+    <header className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <h1 id="purchase-history-heading" className="text-2xl font-bold text-plum-900 sm:text-3xl">Riwayat Pesanan</h1>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <Link href="/lacak" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-plum-200 bg-white px-3 text-xs font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600 sm:text-sm">Lacak pesanan</Link>
+        <Link href="/dashboard/pengaturan" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-plum-200 bg-white px-3 text-xs font-semibold text-plum-700 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600 sm:text-sm">Pengaturan akun</Link>
       </div>
     </header>
 
@@ -89,11 +89,11 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
     {error ? <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-7 text-center text-sm text-amber-900">Riwayat pesanan belum dapat dimuat. Silakan coba lagi nanti.</p> : visibleOrders.length ? (
       <ul className="space-y-4">
         {visibleOrders.map((order) => (
-          <li key={order.id} data-order-card data-history-order data-history-order-id={order.id} data-history-status={order.status} hidden={statusFilter === "active" ? !["pending_confirmation", "confirmed", "preparing"].includes(order.status) : statusFilter === "completed" ? order.status !== "completed" : statusFilter === "cancelled" ? order.status !== "cancelled" : false} style={{ contentVisibility: "auto", containIntrinsicSize: "260px" }} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+          <li key={order.id} data-order-card data-history-order data-history-order-id={order.id} data-history-status={order.status} hidden={statusFilter === "active" ? !["pending_confirmation", "confirmed", "preparing"].includes(order.status) : statusFilter === "completed" ? order.status !== "completed" : statusFilter === "cancelled" ? order.status !== "cancelled" : false} style={{ contentVisibility: "auto", containIntrinsicSize: "260px" }} className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
             <MotionReveal>
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-plum-100 pb-4">
-              <div>
-                <div className="flex items-center gap-2"><p className="font-mono text-sm font-bold text-plum-900">{order.order_number}</p><CopyButton value={order.order_number} label="Copy nomor pesanan" successLabel="Disalin" /></div>
+            <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-plum-100 pb-3.5 sm:gap-3 sm:pb-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2"><p className="font-mono text-xs font-bold text-plum-900 sm:text-sm">{order.order_number}</p><CopyButton value={order.order_number} label="Copy nomor pesanan" successLabel="Disalin" /></div>
                 <p className="mt-1 text-xs text-plum-800/75 tabular-nums">
                   {new Date(order.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB
                   {" · "}
@@ -102,14 +102,14 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
                   <span className="font-bold text-plum-900">{formatRupiah(order.total_amount)}</span>
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span data-history-status-badge className={`rounded-full px-3 py-1.5 text-xs font-semibold ${orderBadgeStyles[order.status] ?? "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span data-history-status-badge className={`rounded-full px-3 py-1.5 text-[11px] font-semibold sm:text-xs ${orderBadgeStyles[order.status] ?? "bg-pastel-pink text-plum-800"}`}>{orderStatuses[order.status] ?? order.status.replaceAll("_", " ")}</span>
                 <PrintOrderButton />
               </div>
             </div>
 
             <details className="mt-3">
-<summary className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-plum-700 hover:bg-plum-50">Lihat detail pesanan</summary>
+<summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-xs font-semibold text-plum-700 hover:bg-plum-50 sm:min-h-9">Lihat detail pesanan</summary>
             <div className="mt-3 grid gap-5 border-t border-plum-100 pt-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(240px,1fr)]">
               <div className="flex flex-col justify-between gap-4">
                 <div>
