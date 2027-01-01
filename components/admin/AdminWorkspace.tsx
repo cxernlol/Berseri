@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Check, ClipboardList, Edit3, Eye, Loader2, Package, Plus, Search, ShoppingBag, Trash2, TrendingUp, UsersRound, X } from "lucide-react";
+import { Check, ChevronDown, ClipboardList, Edit3, Eye, Loader2, Package, Plus, Search, ShoppingBag, SlidersHorizontal, Trash2, TrendingUp, UsersRound, X } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useToast } from "@/components/ui/Toast";
 import { formatRupiah } from "@/lib/utils";
@@ -169,6 +169,8 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [customerFilter, setCustomerFilter] = useState<"all" | "admins" | "users">("all");
   const [accountFilter, setAccountFilter] = useState<"all" | "registered" | "guest">("all");
   const [orderFilter, setOrderFilter] = useState<"all" | "with" | "without">("all");
+  const [customerFilterOpen, setCustomerFilterOpen] = useState(false);
+  const customerFilterRef = useRef<HTMLDivElement | null>(null);
   const [customerPage, setCustomerPage] = useState(1);
   const [customerDetailTarget, setCustomerDetailTarget] = useState<AdminCustomer | null>(null);
   const [customerDetail, setCustomerDetail] = useState<Awaited<ReturnType<typeof loadAdminCustomerCRMDetail>> | null>(null);
@@ -186,6 +188,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const [selectedRole, setSelectedRole] = useState<"user" | "admin" | "primary">("user");
   const [roleHoldProgress, setRoleHoldProgress] = useState(0);
   const [chartRange, setChartRange] = useState<"daily" | "weekly" | "monthly">("weekly");
+  const [chartType, setChartType] = useState<"bar" | "line" | "area" | "step" | "donut">("bar");
   const deleteHoldInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const deleteHoldStartedAt = useRef(0);
   const deleteHoldCompleted = useRef(false);
@@ -196,6 +199,22 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const deleteDialogRef = useRef<HTMLElement | null>(null);
   const customerDetailDialogRef = useRef<HTMLElement | null>(null);
   const previousDialogFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!customerFilterOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!customerFilterRef.current?.contains(event.target as Node)) setCustomerFilterOpen(false);
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setCustomerFilterOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [customerFilterOpen]);
   const previousCustomerDetailFocus = useRef<HTMLElement | null>(null);
   const customerDetailRequestRef = useRef(0);
 
@@ -869,11 +888,20 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
         <section aria-labelledby="chart-title" className="rounded-2xl border border-plum-100 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2"><TrendingUp aria-hidden="true" className="mt-0.5 h-4 w-4 text-plum-600" /><div><h2 id="chart-title" className="font-bold">{chartRange === "daily" ? "Pesanan 24 jam terakhir" : chartRange === "weekly" ? "Pesanan 7 hari terakhir" : "Pesanan 30 hari terakhir"}</h2><p className="mt-1 text-xs text-plum-800/75">Jumlah pesanan yang masuk.</p></div></div>
-            <div className="inline-flex rounded-xl border border-plum-100 bg-pastel-bg p-1" role="group" aria-label="Rentang grafik pesanan">
-              {(["daily", "weekly", "monthly"] as const).map((range) => <button key={range} type="button" aria-pressed={chartRange === range} onClick={() => setChartRange(range)} className={`min-h-8 cursor-pointer rounded-lg px-3 text-[11px] font-semibold transition-colors ${chartRange === range ? "bg-white text-plum-800 shadow-sm" : "text-plum-800/60 hover:text-plum-800"}`}>{range === "daily" ? "Harian" : range === "weekly" ? "Mingguan" : "Bulanan"}</button>)}
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={chartType} onChange={(event) => setChartType(event.target.value as typeof chartType)} aria-label="Tipe grafik pesanan" className="min-h-8 cursor-pointer rounded-lg border border-plum-100 bg-white px-2 text-[11px] font-semibold text-plum-800 shadow-sm">
+                <option value="bar">Bar</option>
+                <option value="line">Line</option>
+                <option value="area">Area</option>
+                <option value="step">Step</option>
+                <option value="donut">Donut</option>
+              </select>
+              <div className="inline-flex rounded-xl border border-plum-100 bg-pastel-bg p-1" role="group" aria-label="Rentang grafik pesanan">
+                {(["daily", "weekly", "monthly"] as const).map((range) => <button key={range} type="button" aria-pressed={chartRange === range} onClick={() => setChartRange(range)} className={`min-h-8 cursor-pointer rounded-lg px-3 text-[11px] font-semibold transition-colors ${chartRange === range ? "bg-white text-plum-800 shadow-sm" : "text-plum-800/60 hover:text-plum-800"}`}>{range === "daily" ? "Harian" : range === "weekly" ? "Mingguan" : "Bulanan"}</button>)}
+              </div>
             </div>
           </div>
-          <OrderChart values={overview.charts[chartRange]} />
+          <OrderChart values={overview.charts[chartRange]} chartType={chartType} />
         </section>
         <section aria-labelledby="recent-orders-title" className="rounded-2xl border border-plum-100 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="recent-orders-title" className="font-bold">Pesanan terbaru</h2><p className="mt-1 text-xs text-plum-800/75">Ringkasan 5 aktivitas terakhir.</p></div><Link href="/admin/pesanan" className="shrink-0 text-xs font-bold text-plum-600 hover:text-plum-800">Lihat semua</Link></div>
@@ -1029,30 +1057,41 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             </label>
           </div>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter pelanggan berdasarkan role">
-              {(["all", "admins", "users"] as const).map((filter) => {
-                const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
-                return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => { setCustomerFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
-              })}
-            </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter akun pelanggan">
-              {(["all", "registered", "guest"] as const).map((filter) => {
-                const label = filter === "all" ? "Semua akun" : filter === "registered" ? "Akun terdaftar" : "Tanpa akun";
-                return <button key={filter} type="button" aria-pressed={accountFilter === filter} onClick={() => { setAccountFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${accountFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
-              })}
-            </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter riwayat pesanan pelanggan">
-              {(["all", "with", "without"] as const).map((filter) => {
-                const label = filter === "all" ? "Semua pesanan" : filter === "with" ? "Punya pesanan" : "Belum pesanan";
-                return <button key={filter} type="button" aria-pressed={orderFilter === filter} onClick={() => { setOrderFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${orderFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
-              })}
+            <div ref={customerFilterRef} className="relative flex items-center gap-2">
+              <button type="button" aria-label="Buka filter pelanggan" aria-expanded={customerFilterOpen} onClick={() => setCustomerFilterOpen((open) => !open)} className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-700 hover:bg-plum-50 sm:h-10 sm:w-10"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" aria-expanded={customerFilterOpen} onClick={() => setCustomerFilterOpen((open) => !open)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-plum-200 bg-white px-3.5 text-xs font-semibold text-plum-800 hover:bg-plum-50 sm:min-h-10">Filter <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${customerFilterOpen ? "rotate-180" : ""}`} /></button>
+              {customerFilterOpen ? <div className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,430px)] rounded-2xl border border-plum-100 bg-white p-4 shadow-xl">
+                <div className="space-y-4">
+                  <div role="group" aria-label="Filter pelanggan berdasarkan role">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-plum-800/60">Role</p>
+                    <div className="flex flex-wrap gap-2">{(["all", "admins", "users"] as const).map((filter) => {
+                      const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
+                      return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => { setCustomerFilter(filter); setCustomerPage(1); }} className={`min-h-10 cursor-pointer whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
+                    })}</div>
+                  </div>
+                  <div role="group" aria-label="Filter akun pelanggan">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-plum-800/60">Akun</p>
+                    <div className="flex flex-wrap gap-2">{(["all", "registered", "guest"] as const).map((filter) => {
+                      const label = filter === "all" ? "Semua akun" : filter === "registered" ? "Akun terdaftar" : "Tanpa akun";
+                      return <button key={filter} type="button" aria-pressed={accountFilter === filter} onClick={() => { setAccountFilter(filter); setCustomerPage(1); }} className={`min-h-10 cursor-pointer whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${accountFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
+                    })}</div>
+                  </div>
+                  <div role="group" aria-label="Filter riwayat pesanan pelanggan">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-plum-800/60">Pesanan</p>
+                    <div className="flex flex-wrap gap-2">{(["all", "with", "without"] as const).map((filter) => {
+                      const label = filter === "all" ? "Semua pesanan" : filter === "with" ? "Punya pesanan" : "Belum pesanan";
+                      return <button key={filter} type="button" aria-pressed={orderFilter === filter} onClick={() => { setOrderFilter(filter); setCustomerPage(1); }} className={`min-h-10 cursor-pointer whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${orderFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
+                    })}</div>
+                  </div>
+                </div>
+              </div> : null}
             </div>
             <p className="text-xs font-medium text-plum-800/70 tabular-nums">
               {visibleCustomers.length} dari {effectiveCustomers.length} pengguna
             </p>
           </div>
         </div>
-        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-212.5 text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Akun</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Total belanja</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{pagedCustomers.map((customer) => <tr key={customer.id} className="transition-colors hover:bg-pastel-bg/60"><td data-label="Nama" className="px-3 py-3"><div className="flex items-center gap-2.5"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel-pink text-[11px] font-bold text-plum-800">{customer.name.trim().charAt(0).toUpperCase() || "?"}</span><span className="font-semibold text-plum-950">{customer.name}</span></div></td><td data-label="Akun" className="px-3 py-3">{customer.accountType === "registered" ? <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">Terdaftar</span> : <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-900">Tanpa akun</span>}</td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="inline-block rounded-full bg-plum-900 px-2.5 py-1 text-[10px] font-bold text-white">Admin utama</span> : customer.isAdmin ? <span className="inline-block rounded-full bg-pastel-pink px-2.5 py-1 text-[10px] font-bold text-plum-800">Admin</span> : <span className="inline-block rounded-full border border-plum-200 bg-pastel-bg px-2.5 py-1 text-[10px] font-semibold text-plum-800/80">{customer.accountType === "guest" ? "Tamu" : "Pengguna"}</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900 tabular-nums">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 font-semibold text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Total belanja" className="px-3 py-3 whitespace-nowrap font-semibold text-plum-900">{formatRupiah(customer.totalSpent)}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900 tabular-nums">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
+        {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-212.5 text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Akun</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Total belanja</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{pagedCustomers.map((customer) => <tr key={customer.id} className="align-middle transition-colors hover:bg-pastel-bg/60"><td data-label="Nama" className="px-3 py-3"><div className="flex items-center gap-2.5"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel-pink text-[11px] font-bold text-plum-800">{customer.name.trim().charAt(0).toUpperCase() || "?"}</span><span className="font-semibold text-plum-950">{customer.name}</span></div></td><td data-label="Akun" className="px-3 py-3">{customer.accountType === "registered" ? <span className="inline-block whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">Terdaftar</span> : <span className="inline-block whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-900">Tanpa akun</span>}</td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="inline-block rounded-full bg-plum-900 px-2.5 py-1 text-[10px] font-bold text-white">Admin utama</span> : customer.isAdmin ? <span className="inline-block rounded-full bg-pastel-pink px-2.5 py-1 text-[10px] font-bold text-plum-800">Admin</span> : <span className="inline-block rounded-full border border-plum-200 bg-pastel-bg px-2.5 py-1 text-[10px] font-semibold text-plum-800/80">{customer.accountType === "guest" ? "Tamu" : "Pengguna"}</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900 tabular-nums">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 font-semibold text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Total belanja" className="px-3 py-3 whitespace-nowrap font-semibold text-plum-900">{formatRupiah(customer.totalSpent)}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900 tabular-nums">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
               <button type="button" title="Lihat detail CRM" aria-label={`Lihat detail CRM ${customer.name}`} onClick={(event) => { previousCustomerDetailFocus.current = event.currentTarget; void openCustomerDetail(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50"><Eye aria-hidden="true" className="h-4 w-4" /></button>
               {customer.accountType === "registered" && canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
               {customer.accountType === "registered" && !customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-red-200 bg-white text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
@@ -1120,18 +1159,66 @@ function Metric({ title, value, note, icon: Icon }: { title: string; value: numb
   return <article className="h-full rounded-2xl border border-plum-100 bg-white p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-plum-800/60">{title}</span><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-plum-500" /></div><p className="mt-3 text-2xl font-bold">{value}</p><p className="mt-1 text-[10px] text-plum-800/50">{note}</p></article>;
 }
 
-function OrderChart({ values }: { values: { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[] }) {
+type ChartType = "bar" | "line" | "area" | "step" | "donut";
+
+function OrderChart({ values, chartType }: { values: { label: string; detail: string; count: number; productCount: number; stockReducedCount: number }[]; chartType: ChartType }) {
   const { language } = useLanguage();
   const weekdayLabels: Record<string, string> = { Sen: "Mon", Sel: "Tue", Rab: "Wed", Kam: "Thu", Jum: "Fri", Sab: "Sat", Min: "Sun" };
-  const max = Math.max(1, ...values.map((value) => value.count));
+  const max = Math.max(1, ...values.flatMap((value) => [value.count, value.productCount, value.stockReducedCount]));
   const showValues = values.length === 7;
+  const width = 1000;
+  const height = 240;
+  const left = 35;
+  const right = 965;
+  const top = 20;
+  const bottom = 215;
+  const point = (value: number, index: number) => {
+    const x = values.length === 1 ? (left + right) / 2 : left + index * ((right - left) / (values.length - 1));
+    const y = bottom - (value / max) * (bottom - top);
+    return { x, y };
+  };
+  const series = [
+    { key: "count" as const, label: "Pesanan", color: "#b85b83" },
+    { key: "productCount" as const, label: "Produk terjual", color: "#7c3aed" },
+    { key: "stockReducedCount" as const, label: "Stok berkurang", color: "#d97706" },
+  ];
+  const linePath = (key: "count" | "productCount" | "stockReducedCount") => values.map((value, index) => {
+    const p = point(value[key], index);
+    return `${index === 0 ? "M" : "L"} ${p.x} ${p.y}`;
+  }).join(" ");
+  const stepPath = (key: "count" | "productCount" | "stockReducedCount") => values.map((value, index) => {
+    const p = point(value[key], index);
+    if (index === 0) return `M ${p.x} ${p.y}`;
+    return `H ${p.x} V ${p.y}`;
+  }).join(" ");
+  const areaPath = `${linePath("count")} L ${point(values.at(-1)?.count ?? 0, Math.max(0, values.length - 1)).x} ${bottom} L ${point(values[0]?.count ?? 0, 0).x} ${bottom} Z`;
+  const totals = series.map((item) => values.reduce((sum, value) => sum + value[item.key], 0));
+  const total = totals.reduce((sum, value) => sum + value, 0);
+  const circumference = 2 * Math.PI * 74;
+  let donutOffset = 0;
+  const donutSegments = totals.map((value, index) => {
+    const fraction = total ? value / total : 0;
+    const segment = { fraction, offset: donutOffset, color: series[index].color, label: series[index].label, value };
+    donutOffset += fraction * circumference;
+    return segment;
+  });
+  const tooltipGrid = <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
+    {values.map((value, index) => <div key={`${value.label}-${index}`} tabIndex={0} role="group" aria-describedby={`order-chart-tooltip-${index}`} aria-label={`${value.detail}. Pesanan: ${value.count}; produk terjual: ${value.productCount}; stok berkurang: ${value.stockReducedCount}.`} className="group relative min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-plum-500 focus-visible:ring-offset-2">
+      <div id={`order-chart-tooltip-${index}`} role="tooltip" className={`pointer-events-none absolute bottom-12 z-20 w-40 rounded-xl border border-plum-200 bg-white p-3 text-left text-[11px] text-plum-950 opacity-0 shadow-xl group-hover:opacity-100 group-focus:opacity-100 sm:w-48 ${index < 3 ? "left-0" : index >= values.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
+        <p className="font-bold">{value.detail}</p>
+        <p className="mt-2 flex justify-between gap-3"><span>Pesanan</span><span className="font-bold tabular-nums">{value.count}</span></p>
+        <p className="mt-1 flex justify-between gap-3"><span>Produk terjual</span><span className="font-bold tabular-nums">{value.productCount}</span></p>
+        <p className="mt-1 flex justify-between gap-3"><span>Stok berkurang</span><span className="font-bold tabular-nums">{value.stockReducedCount}</span></p>
+      </div>
+    </div>)}
+  </div>;
   return <MotionConfig reducedMotion="user">
     <div className="mb-3 flex flex-wrap gap-3 text-[10px] font-semibold text-plum-700">
       <span className="inline-flex items-center gap-1"><ClipboardList aria-hidden="true" className="h-3 w-3" />Pesanan</span>
       <span className="inline-flex items-center gap-1"><ShoppingBag aria-hidden="true" className="h-3 w-3" />Produk terjual</span>
       <span className="inline-flex items-center gap-1"><Package aria-hidden="true" className="h-3 w-3" />Stok berkurang</span>
     </div>
-    <div className="grid h-40 items-end gap-1 border-b border-plum-100 px-1 sm:h-48 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
+    {chartType === "bar" ? <div className="grid h-40 items-end gap-1 border-b border-plum-100 px-1 sm:h-48 sm:gap-2" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
       {values.map((value, index) => <div key={`${value.label}-${index}`} tabIndex={0} role="group" aria-describedby={`order-chart-tooltip-${index}`} aria-label={`${value.detail}. Pesanan: ${value.count}; produk terjual: ${value.productCount}; stok berkurang: ${value.stockReducedCount}.`} className="group relative flex h-full min-w-0 cursor-help flex-col items-center justify-end gap-2 outline-none focus-visible:ring-2 focus-visible:ring-plum-500 focus-visible:ring-offset-2">
         <div id={`order-chart-tooltip-${index}`} role="tooltip" className={`pointer-events-none absolute bottom-12 z-20 w-40 rounded-xl border border-plum-200 bg-white p-3 text-left text-[11px] text-plum-950 opacity-0 shadow-xl group-hover:opacity-100 group-focus:opacity-100 sm:w-48 ${index < 3 ? "left-0" : index >= values.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
           <p className="font-bold">{value.detail}</p>
@@ -1150,7 +1237,24 @@ function OrderChart({ values }: { values: { label: string; detail: string; count
         </div>
         <span className="min-h-4 truncate pb-2 text-[9px] text-plum-800/75 sm:text-[10px]">{language === "en" ? weekdayLabels[value.label] ?? value.label : value.label}</span>
       </div>)}
-    </div>
+    </div> : null}
+    {chartType === "line" || chartType === "area" || chartType === "step" ? <div className="relative h-48 border-b border-plum-100 sm:h-56">
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        {chartType === "area" ? <motion.path initial={{ opacity: 0 }} animate={{ opacity: 0.22 }} d={areaPath} fill="#b85b83" /> : null}
+        {series.map((item) => chartType === "area" && item.key !== "count" ? null : <motion.path key={item.key} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45 }} d={chartType === "step" ? stepPath(item.key) : linePath(item.key)} fill="none" stroke={item.color} strokeWidth={chartType === "area" ? 3 : 2.5} strokeLinecap="round" strokeLinejoin="round" />)}
+      </svg>
+      {tooltipGrid}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-between px-1 text-[9px] text-plum-800/75 sm:text-[10px]">{values.map((value, index) => <span key={`${value.label}-${index}`} className="truncate">{language === "en" ? weekdayLabels[value.label] ?? value.label : value.label}</span>)}</div>
+    </div> : null}
+    {chartType === "donut" ? <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
+      <svg viewBox="0 0 220 220" className="h-48 w-48" role="img" aria-label="Proporsi pesanan, produk terjual, dan stok berkurang">
+        <circle cx="110" cy="110" r="74" fill="none" stroke="#f1e9ed" strokeWidth="28" />
+        {donutSegments.map((segment) => <circle key={segment.label} cx="110" cy="110" r="74" fill="none" stroke={segment.color} strokeWidth="28" strokeDasharray={`${segment.fraction * circumference} ${circumference}`} strokeDashoffset={-segment.offset} transform="rotate(-90 110 110)" />)}
+        <text x="110" y="104" textAnchor="middle" className="fill-plum-950 text-2xl font-bold">{total}</text>
+        <text x="110" y="124" textAnchor="middle" className="fill-plum-700 text-[10px]">Total aktivitas</text>
+      </svg>
+      <div className="w-full max-w-xs space-y-2">{donutSegments.map((segment) => <div key={segment.label} className="flex items-center justify-between gap-3 rounded-xl bg-pastel-bg px-3 py-2 text-xs"><span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: segment.color }} />{segment.label}</span><span className="font-bold tabular-nums">{segment.value}</span></div>)}</div>
+    </div> : null}
   </MotionConfig>;
 }
 
