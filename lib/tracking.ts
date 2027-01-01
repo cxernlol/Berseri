@@ -5,7 +5,7 @@ export function normalizeTrackingNumber(value: string) {
 }
 
 export function isValidTrackingNumber(value: string) {
-  return value.length >= 1 && value.length <= 100 && !/[\u0000-\u001F\u007F]/.test(value);
+  return value.length >= 1 && value.length <= 100 && !/[\u0000-\u001F\u007F-\u009F]/.test(value);
 }
 
 export function isValidOrderNumber(value: string) {

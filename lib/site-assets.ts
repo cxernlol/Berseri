@@ -21,6 +21,7 @@ export function getSiteAssetPath(imageUrl: string): string | null {
 }
 
 export function isAllowedSiteImageUrl(imageUrl: string, url?: URL): boolean {
+  if (imageUrl.length > 2048) return false;
   let parsed = url;
   if (!parsed) {
     try {

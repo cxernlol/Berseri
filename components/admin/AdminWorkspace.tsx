@@ -51,6 +51,7 @@ export type AdminCustomer = {
   customerRecordId: string | null;
   authUserId: string | null;
   guestPhone: string | null;
+  guestKey: string | null;
   accountType: "registered" | "guest";
   name: string;
   email: string | null;
@@ -681,7 +682,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     setCustomerDetailError("");
     setLoadingCustomerDetail(true);
     try {
-      const detail = await loadAdminCustomerCRMDetail(customer.customerRecordId, customer.guestPhone);
+      const detail = await loadAdminCustomerCRMDetail(customer.customerRecordId, customer.guestKey);
       if (requestId !== customerDetailRequestRef.current) return;
       setCustomerDetail(detail);
     } catch {
@@ -698,7 +699,7 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     setLoadingCustomerDetail(true);
     setCustomerDetailError("");
     try {
-      const detail = await loadAdminCustomerCRMDetail(customerDetailTarget.customerRecordId, customerDetailTarget.guestPhone, page);
+      const detail = await loadAdminCustomerCRMDetail(customerDetailTarget.customerRecordId, customerDetailTarget.guestKey, page);
       if (requestId !== customerDetailRequestRef.current) return;
       setCustomerDetail(detail);
     } catch {

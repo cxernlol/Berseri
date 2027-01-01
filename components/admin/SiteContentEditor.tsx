@@ -216,6 +216,7 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
       return;
     }
 
+    let uploadPath = "";
     setUploadingKey(slotKey);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -225,8 +226,8 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
         return;
       }
       const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-      const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error } = await supabase.storage.from(siteAssetBucket).upload(path, file, {
+      uploadPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from(siteAssetBucket).upload(uploadPath, file, {
         cacheControl: "31536000",
         contentType: file.type,
         upsert: false,
@@ -236,20 +237,26 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
         return;
       }
 
-      const registered = await registerStagedSiteAsset(path);
+      const registered = await registerStagedSiteAsset(uploadPath);
       if (!registered.success) {
-        await supabase.storage.from(siteAssetBucket).remove([path]);
+        await supabase.storage.from(siteAssetBucket).remove([uploadPath]);
         showToast(registered.message, "error");
         return;
       }
-      const { data: { publicUrl } } = supabase.storage.from(siteAssetBucket).getPublicUrl(path);
+      const { data: { publicUrl } } = supabase.storage.from(siteAssetBucket).getPublicUrl(uploadPath);
       const previous = stagedRef.current.get(slotKey);
-      stagedRef.current.set(slotKey, path);
+      stagedRef.current.set(slotKey, uploadPath);
       if (previous) cleanupStagedAssets([previous]);
       apply(publicUrl);
       setFormError("");
       showToast("Foto diunggah. Simpan perubahan untuk menerapkan.", "success");
     } catch {
+      if (uploadPath) {
+        const cleanup = await discardStagedSiteAsset(uploadPath).catch(() => null);
+        if (!cleanup?.success) {
+          await createSupabaseBrowserClient().storage.from(siteAssetBucket).remove([uploadPath]).catch(() => {});
+        }
+      }
       showToast("Foto gagal diunggah. Periksa koneksi dan coba lagi.", "error");
     } finally {
       setUploadingKey(null);

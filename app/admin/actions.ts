@@ -258,7 +258,7 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
 
 export async function loadAdminCustomerCRMDetail(
   customerRecordId: string | null,
-  guestPhone: string | null,
+  guestKey: string | null,
   page = 1,
   pageSize = 50
 ) {
@@ -279,12 +279,16 @@ export async function loadAdminCustomerCRMDetail(
     data = result.data ?? [];
     count = result.count ?? 0;
   } else {
-    const result = await db.rpc("admin_get_guest_crm_orders", {
-      p_phone: guestPhone ?? "",
-      p_page: safePage,
-      p_page_size: safePageSize,
-    });
+    const [result, countResult] = await Promise.all([
+      db.rpc("admin_get_guest_crm_orders", {
+        p_guest_key: guestKey ?? "",
+        p_page: safePage,
+        p_page_size: safePageSize,
+      }),
+      db.rpc("admin_get_guest_crm_count", { p_guest_key: guestKey ?? "" }),
+    ]);
     if (result.error) throw result.error;
+    if (countResult.error) throw countResult.error;
     data = (result.data ?? []).map((row: { order_number: string; status: string; payment_status: string; total_amount: number; created_at: string }) => ({
       order_number: row.order_number,
       status: row.status,
@@ -292,7 +296,7 @@ export async function loadAdminCustomerCRMDetail(
       total_amount: row.total_amount,
       created_at: row.created_at,
     }));
-    count = Number(result.data?.[0]?.total_count ?? 0);
+    count = Number(countResult.data ?? 0);
   }
   return {
     orders: (data ?? []).map((order) => ({
@@ -396,7 +400,6 @@ export async function saveSiteContent(input: SiteContent): Promise<AdminActionRe
         })
       : normalizeSiteContent(defaultSiteContent);
     const usedAssetPaths = new Set(collectSiteImageUrls(latestContent).map(getSiteAssetPath).filter((path): path is string => Boolean(path)));
-    await db.from("site_asset_uploads").delete().in("path", [...usedAssetPaths]);
     const unusedAssetPaths = [...new Set(collectSiteImageUrls(previous).map(getSiteAssetPath).filter((path): path is string => Boolean(path)))]
       .filter((path) => !usedAssetPaths.has(path));
     if (unusedAssetPaths.length) {
@@ -407,6 +410,8 @@ export async function saveSiteContent(input: SiteContent): Promise<AdminActionRe
         return { success: true, message: "Konten situs berhasil disimpan, tetapi foto lama belum terhapus dari penyimpanan." };
       }
     }
+    const { error: trackingError } = await db.from("site_asset_uploads").delete().in("path", [...usedAssetPaths]);
+    if (trackingError) return { success: true, message: "Konten situs berhasil disimpan, tetapi tracking foto belum dapat dibersihkan." };
     return { success: true, message: "Konten situs berhasil disimpan." };
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
