@@ -25,7 +25,7 @@ export function AdminNavigation({ mobile = false, collapsed = false }: { mobile?
           <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} aria-label={collapsed && !mobile ? label : undefined} title={collapsed && !mobile ? label : undefined} className={cn(
             "relative min-h-11",
             mobile ? "inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-xs" : `flex items-center rounded-xl py-3 text-sm font-semibold ${collapsed ? "justify-center px-0" : "gap-3 px-3"}`,
-            active ? "border-plum-100 bg-white text-plum-700 shadow-sm" : "border-transparent bg-transparent text-plum-800/65 hover:bg-white/70 hover:text-plum-700",
+            active ? cn("border-plum-100 bg-white text-plum-700", mobile ? "shadow-md" : "shadow-sm") : "border-transparent bg-transparent text-plum-800/65 hover:bg-white/70 hover:text-plum-700",
           )}>
             <Icon aria-hidden="true" className={mobile ? "h-4 w-4" : "h-[18px] w-[18px]"} />{!collapsed || mobile ? label : null}
             <LinkPendingIndicator />
