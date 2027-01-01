@@ -8,7 +8,7 @@ import { discardStagedSiteAsset, registerStagedSiteAsset, saveSiteContent } from
 import { useToast } from "@/components/ui/Toast";
 import { MotionButton } from "@/components/ui/MotionButton";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { maxSiteAssetSize, siteAssetBucket } from "@/lib/site-assets";
+import { getSiteAssetPath, maxSiteAssetSize, siteAssetBucket } from "@/lib/site-assets";
 import {
   maxGalleryImages,
   maxHeroSlides,
@@ -122,9 +122,12 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
+  const [selectedHeroId, setSelectedHeroId] = useState(content.heroSlides[0]?.id ?? "");
   const stagedRef = useRef<Map<string, string>>(new Map());
   const busy = saving || uploadingKey !== null;
   const dirty = contentFingerprint(draft) !== contentFingerprint(savedContent);
+  const selectedHero = draft.heroSlides.find((slide) => slide.id === selectedHeroId) ?? draft.heroSlides[0];
+  const selectedHeroIndex = selectedHero ? draft.heroSlides.findIndex((slide) => slide.id === selectedHero.id) : -1;
 
   useEffect(() => () => {
     const paths = [...stagedRef.current.values()];
@@ -150,6 +153,7 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
       ...current,
       heroSlides: current.heroSlides.map((slide) => slide.id === id ? { ...slide, ...patch } : slide),
     }));
+    setSelectedHeroId(id);
     setFormError("");
   }
 
@@ -163,12 +167,13 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
 
   function addHeroSlide() {
     if (draft.heroSlides.length >= maxHeroSlides) return;
+    const id = `slide-${crypto.randomUUID()}`;
     setDraft((current) => ({
       ...current,
       heroSlides: [
         ...current.heroSlides,
         {
-          id: `slide-${crypto.randomUUID()}`,
+          id,
           subtitle: "",
           title: "",
           buttonText: "LIHAT KATALOG",
@@ -183,9 +188,21 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
 
   function removeHeroSlide(id: string) {
     if (draft.heroSlides.length <= 1) return;
-    discardStaged(`hero:${id}`);
+    const index = draft.heroSlides.findIndex((slide) => slide.id === id);
+    const remaining = draft.heroSlides.filter((slide) => slide.id !== id);
+    if (selectedHeroId === id) setSelectedHeroId(remaining[Math.max(0, index - 1)]?.id ?? remaining[0]?.id ?? "");
     setDraft((current) => ({ ...current, heroSlides: current.heroSlides.filter((slide) => slide.id !== id) }));
     setFormError("");
+  }
+
+  async function deleteHeroSlide(id: string) {
+    const slide = draft.heroSlides.find((item) => item.id === id);
+    const path = slide ? getSiteAssetPath(slide.image) : null;
+    if (path) {
+      const cleanup = await discardStagedSiteAsset(path);
+      if (!cleanup.success) showToast(cleanup.message, "error");
+    }
+    removeHeroSlide(id);
   }
 
   function addGalleryImage() {
@@ -350,8 +367,24 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
             </button>
           </div>
 
+          <div className="mb-3">
+            <label className="block text-[11px] font-semibold text-plum-800/75">
+              Pilih slide untuk diedit
+              <select
+                value={selectedHero?.id ?? ""}
+                onChange={(event) => setSelectedHeroId(event.target.value)}
+                disabled={busy}
+                className="mt-1 min-h-10 w-full rounded-xl border border-plum-200 bg-white px-3 py-2 text-xs font-semibold text-plum-900 outline-none focus:border-plum-500 focus:ring-2 focus:ring-plum-200"
+              >
+                {draft.heroSlides.map((slide, index) => <option key={slide.id} value={slide.id}>Slide {index + 1}{slide.title ? ` — ${slide.title}` : ""}</option>)}
+              </select>
+            </label>
+          </div>
+
           <div className="space-y-3">
-            {draft.heroSlides.map((slide, index) => {
+            {selectedHero ? (() => {
+              const slide = selectedHero;
+              const index = selectedHeroIndex;
               const slotKey = `hero:${slide.id}`;
               return (
                 <article key={slide.id} className="rounded-xl border border-plum-100 bg-white p-3 sm:p-4">
@@ -364,7 +397,7 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
                       <RowActionButton label="Turunkan slide" disabled={busy || index === draft.heroSlides.length - 1} onClick={() => setDraft((current) => ({ ...current, heroSlides: moveItem(current.heroSlides, index, index + 1) }))}>
                         <ChevronDown aria-hidden="true" className="h-4 w-4" />
                       </RowActionButton>
-                      <RowActionButton label={`Hapus slide ${index + 1}`} tone="danger" disabled={busy || draft.heroSlides.length <= 1} onClick={() => removeHeroSlide(slide.id)}>
+                      <RowActionButton label={`Hapus slide ${index + 1}`} tone="danger" disabled={busy || draft.heroSlides.length <= 1} onClick={() => void deleteHeroSlide(slide.id)}>
                         <Trash2 aria-hidden="true" className="h-4 w-4" />
                       </RowActionButton>
                     </div>
@@ -400,7 +433,7 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
                   </div>
                 </article>
               );
-            })}
+            })() : null}
           </div>
         </section>
 
