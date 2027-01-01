@@ -1,8 +1,8 @@
 export const siteAssetBucket = "site-assets";
 export const maxSiteAssetSize = 8 * 1024 * 1024;
 
-export function isValidSiteAssetPath(path: string): boolean {
-  return path.length > 0 && path.length <= 500 && path.split("/").every((segment) => segment && segment !== "." && segment !== "..");
+export function isValidSiteAssetPath(path: unknown): path is string {
+  return typeof path === "string" && path.length > 0 && path.length <= 500 && path.split("/").every((segment) => segment && segment !== "." && segment !== "..");
 }
 
 export function getSiteAssetPath(imageUrl: string): string | null {
