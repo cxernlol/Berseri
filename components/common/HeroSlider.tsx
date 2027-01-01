@@ -4,47 +4,9 @@ import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { defaultSiteContent, type HeroSlide } from "@/lib/site-content";
 
-export interface SlideData {
-  id: number;
-  subtitle: string;
-  title: string;
-  buttonText: string;
-  buttonLink: string;
-  image: string;
-  alt: string;
-}
-
-// Data slide hero - mudah diedit atau ditambah
-export const HERO_SLIDES: SlideData[] = [
-  {
-    id: 1,
-    subtitle: "RANGKAIAN BUNGA SEGAR & ABADI",
-    title: "Keindahan di Setiap Kelopak",
-    buttonText: "LIHAT KATALOG",
-    buttonLink: "#katalog",
-    image: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=1920&q=85",
-    alt: "Keindahan di Setiap Kelopak - Kembang Berseri",
-  },
-  {
-    id: 2,
-    subtitle: "UNTUK MOMEN SPESIAL BERHARGA",
-    title: "Buket & Dekorasi Bunga Custom",
-    buttonText: "JELAJAHI KOLEKSI",
-    buttonLink: "/katalog",
-    image: "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=1920&q=85",
-    alt: "Buket & Dekorasi Bunga Custom",
-  },
-  {
-    id: 3,
-    subtitle: "PENGIRIMAN HARI YANG SAMA BANDUNG & SEKITARNYA",
-    title: "Ungkapkan Perasaan Terdalammu",
-    buttonText: "PESAN CUSTOM",
-    buttonLink: "/katalog",
-    image: "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=1920&q=85",
-    alt: "Ungkapkan Perasaan Terdalammu",
-  },
-];
+export type SlideData = HeroSlide;
 
 interface HeroSliderProps {
   slides?: SlideData[];
@@ -52,18 +14,25 @@ interface HeroSliderProps {
 }
 
 export function HeroSlider({
-  slides = HERO_SLIDES,
+  slides = defaultSiteContent.heroSlides,
   autoSlideInterval = 5000,
 }: HeroSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loadedSlides, setLoadedSlides] = useState<Set<number>>(() => new Set());
+  const activeIndex = slides.length ? Math.min(currentIndex, slides.length - 1) : 0;
 
   const prevSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1));
+    setCurrentIndex((prev) => {
+      const safe = slides.length ? Math.min(prev, slides.length - 1) : 0;
+      return safe === 0 ? slides.length - 1 : safe - 1;
+    });
   }, [slides.length]);
 
   const nextSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev === slides.length - 1 ? 0 : prev + 1));
+    setCurrentIndex((prev) => {
+      const safe = slides.length ? Math.min(prev, slides.length - 1) : 0;
+      return safe === slides.length - 1 ? 0 : safe + 1;
+    });
   }, [slides.length]);
 
   // Auto-slide setiap 5 detik
@@ -79,10 +48,10 @@ export function HeroSlider({
   }, [nextSlide, autoSlideInterval, slides.length]);
 
   return (
-    <section className="relative w-full min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
+    <section className="relative w-full min-h-[72svh] sm:min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
       {/* Background Slides */}
       {slides.map((slide, index) => {
-        const isActive = index === currentIndex;
+        const isActive = index === activeIndex;
         return (
           <div
             key={slide.id}
@@ -90,7 +59,7 @@ export function HeroSlider({
               isActive ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
             }`}
           >
-            {(isActive || loadedSlides.has(index) || (loadedSlides.has(0) && index === (currentIndex + 1) % slides.length)) && <Image
+            {(isActive || loadedSlides.has(index) || (loadedSlides.has(0) && index === (activeIndex + 1) % slides.length)) && <Image
               src={slide.image}
               alt={slide.alt}
               fill
@@ -110,7 +79,7 @@ export function HeroSlider({
       {/* Konten Hero di Tengah (Horizontal & Vertikal) */}
       <div className="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white flex flex-col items-center justify-center">
         {slides.map((slide, index) => {
-          if (index !== currentIndex) return null;
+          if (index !== activeIndex) return null;
           return (
             <div
               key={slide.id}
@@ -165,10 +134,10 @@ export function HeroSlider({
             key={index}
             onClick={() => setCurrentIndex(index)}
             aria-label={`Ke slide ${index + 1}`}
-            aria-current={index === currentIndex ? "true" : undefined}
+            aria-current={index === activeIndex ? "true" : undefined}
             className="ui-tap grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <span aria-hidden="true" className={`h-1.5 rounded-full ${index === currentIndex ? "w-8 bg-white" : "w-2 bg-white/40"}`} />
+            <span aria-hidden="true" className={`h-1.5 rounded-full ${index === activeIndex ? "w-8 bg-white" : "w-2 bg-white/40"}`} />
           </button>
         ))}
       </div>

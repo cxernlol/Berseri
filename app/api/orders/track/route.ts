@@ -1,24 +1,44 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
+import { escapeIlikePattern, isValidOrderNumber, isValidTrackingNumber } from "@/lib/tracking";
+
+const ORDER_FIELDS =
+  "order_number, status, payment_status, tracking_number, delivery_city, delivery_date, delivery_time, created_at, status_history:order_status_history(status, changed_at), items:order_items(quantity)";
 
 export async function GET(request: Request) {
-  const orderNumber = new URL(request.url).searchParams.get("orderNumber")?.trim().toUpperCase() ?? "";
-  if (!orderNumber || orderNumber.length > 64 || !/^[A-Z0-9-]+$/.test(orderNumber)) {
-    return NextResponse.json({ error: "Format nomor pesanan tidak valid." }, { status: 400 });
+  const limited = await enforceRateLimits([
+    { bucket: "orders:track", subject: getClientIp(request), limit: 30, windowSeconds: 60 },
+  ]);
+  if (limited) return limited;
+
+  const params = new URL(request.url).searchParams;
+  const raw = (params.get("orderNumber") ?? params.get("q") ?? "").trim();
+  const isOrderNumber = isValidOrderNumber(raw);
+  const isTrackingNumber = !isOrderNumber && isValidTrackingNumber(raw);
+  if (!raw || raw.length > 100 || (!isOrderNumber && !isTrackingNumber)) {
+    return NextResponse.json({ error: "Format nomor pesanan atau resi tidak valid." }, { status: 400 });
   }
 
-  const { data: order, error } = await createSupabaseAdminClient()
+  const base = createSupabaseAdminClient()
     .from("orders")
-    .select("order_number, status, payment_status, tracking_number, delivery_city, delivery_date, delivery_time, created_at, status_history:order_status_history(status, changed_at), items:order_items(quantity)")
-    .eq("order_number", orderNumber)
-    .maybeSingle();
+    .select(ORDER_FIELDS);
+  const { data: rows, error } = await (isOrderNumber
+    ? base.ilike("order_number", escapeIlikePattern(raw))
+    : base.ilike("tracking_number", escapeIlikePattern(raw))
+  )
+    .limit(2);
 
   if (error) {
     return NextResponse.json({ error: "Gagal melacak pesanan." }, { status: 503 });
   }
-  if (!order) {
-    return NextResponse.json({ error: "Nomor pesanan tidak ditemukan." }, { status: 404 });
+  if (!rows?.length) {
+    return NextResponse.json({ error: "Nomor pesanan atau resi tidak ditemukan." }, { status: 404 });
   }
+  if (rows.length > 1) {
+    return NextResponse.json({ error: "Nomor resi digunakan oleh lebih dari satu pesanan." }, { status: 409 });
+  }
+  const order = rows[0];
 
   const history = [...(order.status_history ?? [])].sort(
     (left, right) => new Date(left.changed_at).getTime() - new Date(right.changed_at).getTime()

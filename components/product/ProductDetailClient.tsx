@@ -115,17 +115,19 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </h1>
 
           {/* Rating */}
-          <div className="flex items-center gap-2 mt-2">
-            <div className="flex items-center text-amber-500">
-              <Star className="w-4 h-4 fill-amber-400 stroke-amber-500" />
+          {product.jumlahUlasan > 0 ? (
+            <div className="flex items-center gap-2 mt-2">
+              <div className="flex items-center text-amber-500">
+                <Star className="w-4 h-4 fill-amber-400 stroke-amber-500" />
+              </div>
+              <span className="text-sm font-bold text-plum-900">
+                {product.rating.toFixed(1)}
+              </span>
+              <span className="text-xs text-plum-800/60">
+                ({product.jumlahUlasan} ulasan)
+              </span>
             </div>
-            <span className="text-sm font-bold text-plum-900">
-              {product.rating.toFixed(1)}
-            </span>
-            <span className="text-xs text-plum-800/60">
-              ({product.jumlahUlasan} ulasan)
-            </span>
-          </div>
+          ) : <p className="mt-2 text-xs text-plum-800/60">Belum ada ulasan</p>}
         </div>
 
         {/* Pricing */}

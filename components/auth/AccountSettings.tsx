@@ -59,14 +59,14 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
     showToast("Kata sandi berhasil diperbarui.", "success");
   }
 
-  const inputClass = "mt-1.5 w-full rounded-xl border border-plum-200 bg-[#fcfaf9] px-3.5 py-2.5 text-sm text-plum-900 outline-none transition focus:border-plum-500 focus:ring-2 focus:ring-plum-200";
-  const buttonClass = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 disabled:cursor-not-allowed disabled:opacity-60";
+  const inputClass = "mt-1.5 min-h-11 w-full rounded-xl border border-plum-200 bg-[#fcfaf9] px-3.5 py-2.5 text-base text-plum-900 outline-none transition focus:border-plum-500 focus:ring-2 focus:ring-plum-200 sm:min-h-0 sm:text-sm";
+  const buttonClass = "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-plum-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-plum-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum-600 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:w-auto";
 
   return (
-    <div className="space-y-5">
-      <form onSubmit={saveProfile} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+    <div className="space-y-4 sm:space-y-5">
+      <form onSubmit={saveProfile} className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-plum-900">Informasi profil</h2>
+          <h2 className="text-base font-bold text-plum-900 sm:text-lg">Informasi profil</h2>
           <p className="mt-1 text-xs text-plum-800/60">Perbarui nama pengguna dan nomor telepon.</p>
         </div>
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
@@ -85,9 +85,9 @@ export function AccountSettings({ username, phone }: { username: string; phone: 
         </div>
       </form>
 
-      <form onSubmit={savePassword} className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
+      <form onSubmit={savePassword} className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
         <div className="mb-4">
-          <h2 className="text-lg font-bold text-plum-900">Ubah kata sandi</h2>
+          <h2 className="text-base font-bold text-plum-900 sm:text-lg">Ubah kata sandi</h2>
           <p className="mt-1 text-xs text-plum-800/60">Gunakan minimal 8 karakter.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

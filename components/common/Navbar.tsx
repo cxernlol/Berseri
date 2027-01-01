@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut, Truck, Loader2 } from "lucide-react";
+import { ShoppingCart, Menu, X, User, Search, ClipboardList, LogOut, Truck, Loader2, LayoutDashboard } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language/LanguageProvider";
@@ -24,6 +24,7 @@ export function Navbar({ transparent }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -61,6 +62,7 @@ export function Navbar({ transparent }: NavbarProps) {
     setSigningOut(true);
     await createSupabaseBrowserClient().auth.signOut();
     setSigningOut(false);
+    setIsAdmin(false);
     setAccountMenuOpen(false);
     router.replace("/");
     router.refresh();
@@ -72,8 +74,18 @@ export function Navbar({ transparent }: NavbarProps) {
     let currentUser: { user_metadata?: Record<string, unknown> } | null = null;
     const updateAvatar = async (user: { user_metadata?: Record<string, unknown> } | null) => {
       currentUser = user;
-      if (!user) { setIsAuthenticated(false); setAvatarUrl(null); return; }
+      if (!user) { setIsAuthenticated(false); setIsAdmin(false); setAvatarUrl(null); return; }
       setIsAuthenticated(true);
+      try {
+        const response = await fetch("/api/auth/admin-status", { cache: "no-store" });
+        if (!response.ok) throw new Error(`Admin status returned ${response.status}`);
+        const result = await response.json() as { isAdmin?: boolean };
+        if (typeof result.isAdmin !== "boolean") throw new Error("Admin status response invalid");
+        if (active && currentUser === user) setIsAdmin(result.isAdmin);
+      } catch (error) {
+        console.error("Could not load admin status", error);
+        if (active && currentUser === user) setIsAdmin(false);
+      }
       const path = user.user_metadata?.avatar_path;
       if (typeof path === "string") {
         const { data } = await supabase.storage.from("avatars").createSignedUrl(path, 3600);
@@ -184,7 +196,10 @@ export function Navbar({ transparent }: NavbarProps) {
                 )}
               </button>
               {accountMenuOpen ? (
-                <div role="menu" className="absolute right-0 top-full z-[60] mt-3 w-52 overflow-hidden ui-popover border border-plum-100 bg-white text-plum-900 shadow-xl">
+                <div role="menu" className="absolute right-0 top-full z-60 mt-3 w-52 overflow-hidden ui-popover border border-plum-100 bg-white text-plum-900 shadow-xl">
+                  {isAdmin ? <Link href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                    <LayoutDashboard className="h-4 w-4 text-plum-600" aria-hidden="true" />Dashboard admin
+                  </Link> : null}
                   <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Pengaturan akun
                   </Link>
@@ -258,7 +273,9 @@ export function Navbar({ transparent }: NavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
-                    active ? "font-bold text-white" : "font-light opacity-80"
+                    active
+                      ? cn("font-bold", isTransparent ? "text-white" : "text-plum-900")
+                      : "font-light opacity-80"
                   )}
                 >
                   {link.name}
@@ -268,11 +285,25 @@ export function Navbar({ transparent }: NavbarProps) {
             })}
 
             <Link
-              href="/dashboard"
+              href="/lacak"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
+                isActive("/lacak")
+                  ? cn("font-bold", isTransparent ? "text-white" : "text-plum-900")
+                  : "font-light opacity-80"
+              )}
+            >
+              Lacak Pesanan
+              <LinkPendingIndicator />
+            </Link>
+
+            <Link
+              href={isAuthenticated ? (isAdmin ? "/admin" : "/dashboard") : "/masuk"}
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 text-center py-2.5 text-xs uppercase tracking-[0.2em] font-medium bg-white text-black hover:bg-neutral-200 transition-colors"
             >
-              Masuk / Akun
+              {isAuthenticated ? (isAdmin ? "Dashboard admin" : "Akun Saya") : "Masuk / Akun"}
             </Link>
           </div>
         )}

@@ -141,8 +141,8 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
           {queryInput ? <button type="button" aria-label="Hapus pencarian" onClick={() => { setQueryInput(""); setQuery(""); setPage(1); }} className="absolute right-3 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full text-plum-700 hover:bg-plum-100">×</button> : null}
         </div>
 
-        {/* Category Pills */}
-        <div className="flex items-center justify-center flex-wrap gap-2 pt-2">
+        {/* Category Pills: geser horizontal di ponsel, wrap di layar lebih besar */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-2 justify-start [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
           {categories.map((kat) => {
             const isSelected = selectedCategory === kat;
             return (
@@ -150,7 +150,7 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
                 key={kat}
                 type="button"
                 onClick={() => { setSelectedCategory(kat); setPage(1); }}
-                className={`min-h-11 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                className={`min-h-11 shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 ${
                   isSelected
                     ? "bg-plum-900 text-white shadow-sm"
                     : "bg-pastel-pink/70 text-plum-800 hover:bg-pastel-rose border border-plum-100"
@@ -273,9 +273,9 @@ export function CatalogContent({ initialProducts, initialCount, initialPage, ini
           <button type="button" onClick={() => setRetryNonce((value) => value + 1)} className="px-6 py-2.5 rounded-full bg-plum-600 text-white font-semibold text-xs">Coba lagi</button>
         </div>
       ) : products.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {products.map((prod) => (
-            <div key={prod.id}>
+            <div key={prod.id} className="min-w-0">
               <ProductCard product={prod} />
             </div>
           ))}

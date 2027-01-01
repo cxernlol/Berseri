@@ -1,13 +1,26 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Navbar } from "@/components/common/Navbar";
 import { Footer } from "@/components/common/Footer";
+import { defaultSiteContent, type SiteGalleryImage } from "@/lib/site-content";
+import { getSiteContent } from "@/lib/site-content-server";
+
+const aboutDescription =
+  "Kisah Kembang Berseri merangkai cinta sejak 2021 di Bandung. Temui tim florist kami dan filosofi rangkaian bunga segar.";
 
 export const metadata = {
-  title: "Tentang Kami - Kembang Berseri Bandung",
-  description:
-    "Kisah Kembang Berseri merangkai cinta sejak 2021 di Bandung. Temui tim florist kami dan filosofi rangkaian bunga segar.",
+  title: "Tentang Kami",
+  description: aboutDescription,
+  alternates: {
+    canonical: "/tentang",
+  },
+  openGraph: {
+    url: "/tentang",
+    title: "Tentang Kami | Kembang Berseri",
+    description: aboutDescription,
+  },
 };
 
 export default function AboutPage() {
@@ -17,15 +30,6 @@ export default function AboutPage() {
     "Memberikan pengalaman berbelanja yang mudah dan menyenangkan",
     "Mendukung petani bunga lokal Indonesia",
     "Menginspirasi kreativitas melalui workshop dan edukasi",
-  ];
-
-  const galleryImages = [
-    "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=600&q=80",
-    "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=600&q=80",
-    "https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11?auto=format&fit=crop&w=600&q=80",
-    "https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=600&q=80",
-    "https://images.unsplash.com/photo-1508610048659-a06b669e3321?auto=format&fit=crop&w=600&q=80",
-    "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&w=600&q=80",
   ];
 
   return (
@@ -84,15 +88,9 @@ export default function AboutPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="relative aspect-4/3 rounded-3xl overflow-hidden shadow-xl border-4 border-white">
-                <Image
-                  src="https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=1000&q=80"
-                  alt="Florist Merangkai Bunga"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                />
-              </div>
+              <Suspense fallback={<AboutStoryImage image={defaultSiteContent.aboutStoryImage} alt={defaultSiteContent.aboutStoryAlt} />}>
+                <AboutStoryImageLoader />
+              </Suspense>
             </div>
           </div>
         </section>
@@ -197,22 +195,9 @@ export default function AboutPage() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {galleryImages.map((src, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-plum-100 shadow-2xs group"
-                >
-                  <Image
-                    src={src}
-                    alt={`Galeri Karya ${idx + 1}`}
-                    fill
-                    sizes="(max-width: 768px) 50vw, 20vw"
-                    className="object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-200"
-                  />
-                </div>
-              ))}
-            </div>
+            <Suspense fallback={<AboutGallery images={defaultSiteContent.aboutGallery} />}>
+              <AboutGalleryLoader />
+            </Suspense>
           </div>
         </section>
 
@@ -235,4 +220,42 @@ export default function AboutPage() {
       <Footer />
     </>
   );
+}
+
+function AboutStoryImage({ image, alt }: { image: string; alt: string }) {
+  return (
+    <div className="relative aspect-4/3 rounded-3xl overflow-hidden shadow-xl border-4 border-white">
+      <Image src={image} alt={alt} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+    </div>
+  );
+}
+
+async function AboutStoryImageLoader() {
+  await connection();
+  const content = await getSiteContent();
+  return <AboutStoryImage image={content.aboutStoryImage} alt={content.aboutStoryAlt} />;
+}
+
+function AboutGallery({ images }: { images: SiteGalleryImage[] }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {images.map((entry) => (
+        <div key={entry.id} className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-plum-100 shadow-2xs group">
+          <Image
+            src={entry.image}
+            alt={entry.alt}
+            fill
+            sizes="(max-width: 768px) 50vw, 20vw"
+            className="object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-200"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function AboutGalleryLoader() {
+  await connection();
+  const content = await getSiteContent();
+  return <AboutGallery images={content.aboutGallery} />;
 }

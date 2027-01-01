@@ -17,25 +17,29 @@ export default async function AccountSettingsPage() {
     : null;
 
   return <>
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-bold text-plum-900">Pengaturan akun</h1>
-      <Link href="/dashboard/pesanan" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-plum-200 bg-white px-4 text-sm font-semibold text-plum-800 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600">
+    <header className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <h1 className="text-2xl font-bold text-plum-900 sm:text-3xl">Pengaturan akun</h1>
+      <Link href="/dashboard/pesanan" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-plum-200 bg-white px-4 text-sm font-semibold text-plum-800 hover:bg-plum-50 focus-visible:outline-2 focus-visible:outline-plum-600 sm:w-auto">
         <ClipboardList aria-hidden="true" className="h-4 w-4" />
         Riwayat Pesanan
       </Link>
     </header>
 
-    <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside aria-labelledby="profile-heading" className="rounded-2xl border border-plum-100 bg-white p-5 text-center sm:p-6">
-        <ProfileAvatarEditor username={username} avatarPath={avatarPath} fallbackUrl={fallbackAvatarUrl} />
-        <h2 id="profile-heading" className="mt-4 break-words text-lg font-bold text-plum-900">@{username}</h2>
-        <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
-        <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-plum-800/70">
-          {user.email_confirmed_at ? <BadgeCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" /> : null}
-          {user.email_confirmed_at ? "Email terverifikasi" : "Email belum terverifikasi"}
+    <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <aside aria-labelledby="profile-heading" className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-5 md:p-6">
+        <div className="flex items-center gap-4 text-left sm:flex-col sm:gap-0 sm:text-center">
+          <ProfileAvatarEditor username={username} avatarPath={avatarPath} fallbackUrl={fallbackAvatarUrl} />
+          <div className="min-w-0 flex-1 sm:mt-4 sm:w-full sm:flex-none">
+            <h2 id="profile-heading" className="wrap-break-word text-base font-bold text-plum-900 sm:text-lg">@{username}</h2>
+            <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
+            <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-plum-800/70 sm:mt-3 sm:text-xs">
+              {user.email_confirmed_at ? <BadgeCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : null}
+              {user.email_confirmed_at ? "Email terverifikasi" : "Email belum terverifikasi"}
+            </div>
+            {phone ? <p className="mt-2 text-xs text-plum-800/55">{phone}</p> : null}
+          </div>
         </div>
-        {phone ? <p className="mt-2 text-xs text-plum-800/55">{phone}</p> : null}
-        <div className="mt-5 border-t border-plum-100 pt-4"><DashboardSignOut /></div>
+        <div className="mt-4 border-t border-plum-100 pt-4 sm:mt-5"><DashboardSignOut className="w-full sm:w-auto" /></div>
       </aside>
 
       <AccountSettings username={username} phone={phone} />

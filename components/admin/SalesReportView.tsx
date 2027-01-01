@@ -88,32 +88,32 @@ export function SalesReportView({ orders: initialOrders, summary: initialSummary
     void loadReport({ from, to, payment, page: 1 });
   }
 
-  return <div className="space-y-6">
-    <section className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+  return <div className="space-y-4 sm:space-y-6">
+    <section className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-bold text-plum-900">Laporan Penjualan</h2>
           {loading ? <span className="text-xs text-plum-700/70">Memuat…</span> : null}
         </div>
-        <a href={`/api/admin/sales-export?${exportParams}`} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700">
+        <a href={`/api/admin/sales-export?${exportParams}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-plum-600 px-4 text-xs font-bold text-white hover:bg-plum-700 sm:min-h-10 sm:w-auto">
           <Download aria-hidden="true" className="h-4 w-4" /> Ekspor Excel (.xlsx)
         </a>
       </div>
-      <form onSubmit={applyFilters} className="grid items-end gap-3 sm:grid-cols-4">
-        <label className="space-y-1 text-xs font-semibold">Dari Tanggal
-          <input type="date" name="from" defaultValue={filters.from} onChange={() => setDateError("")} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
+      <form onSubmit={applyFilters} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
+        <label className="min-w-0 space-y-1 text-xs font-semibold">Dari Tanggal
+          <input type="date" name="from" defaultValue={filters.from} onChange={() => setDateError("")} className="block min-h-11 w-full min-w-0 rounded-xl border border-plum-200 bg-pastel-bg p-2.5 text-base sm:min-h-0 sm:text-sm" />
         </label>
-        <label className="space-y-1 text-xs font-semibold">Sampai Tanggal
-          <input type="date" name="to" defaultValue={filters.to} onChange={() => setDateError("")} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5" />
+        <label className="min-w-0 space-y-1 text-xs font-semibold">Sampai Tanggal
+          <input type="date" name="to" defaultValue={filters.to} onChange={() => setDateError("")} className="block min-h-11 w-full min-w-0 rounded-xl border border-plum-200 bg-pastel-bg p-2.5 text-base sm:min-h-0 sm:text-sm" />
         </label>
-        <label className="space-y-1 text-xs font-semibold">Status Pembayaran
-          <select name="payment" defaultValue={filters.payment} className="block w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5">
+        <label className="col-span-2 space-y-1 text-xs font-semibold sm:col-span-1">Status Pembayaran
+          <select name="payment" defaultValue={filters.payment} className="block min-h-11 w-full rounded-xl border border-plum-200 bg-pastel-bg p-2.5 text-base sm:min-h-0 sm:text-sm">
             <option value="all">Semua</option><option value="paid">Dibayar</option>
             <option value="unpaid">Belum dibayar</option><option value="failed">Gagal</option><option value="refunded">Dikembalikan</option>
           </select>
         </label>
-        <button type="submit" disabled={loading} className="min-h-10 rounded-xl border border-plum-300 px-4 text-xs font-bold text-plum-800 hover:bg-plum-50 disabled:opacity-50 cursor-pointer">Terapkan filter</button>
-        {dateError ? <p role="alert" className="text-xs font-semibold text-red-800 sm:col-span-4">{dateError}</p> : null}
+        <button type="submit" disabled={loading} className="col-span-2 min-h-11 rounded-xl border border-plum-300 px-4 text-xs font-bold text-plum-800 hover:bg-plum-50 disabled:opacity-50 cursor-pointer sm:col-span-1 sm:min-h-10">Terapkan filter</button>
+        {dateError ? <p role="alert" className="col-span-2 text-xs font-semibold text-red-800 sm:col-span-4">{dateError}</p> : null}
       </form>
     </section>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -125,26 +125,26 @@ export function SalesReportView({ orders: initialOrders, summary: initialSummary
         <p className="text-xs text-plum-800">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-plum-900">{value}</p>
       </div>)}
     </div>
-    <section className="rounded-2xl border border-plum-100 bg-white p-5 sm:p-6">
-      {orders.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs">
+    <section className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
+      {orders.length ? <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[680px] text-left text-xs">
         <thead className="uppercase text-plum-800"><tr>{["No. Pesanan", "Tanggal", "Nama Pemesan", "Metode", "Pembayaran", "Status", "Total"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead>
         <tbody className="divide-y divide-plum-100">{orders.map((order) => {
           const payment = reportPaymentStatus(order);
           return <tr key={order.id}>
-            <td className="px-3 py-3 font-mono font-bold">{order.orderNumber}</td>
-            <td className="px-3 py-3">{jakartaDay(new Date(order.createdAt))}</td>
-            <td className="px-3 py-3 font-semibold">{order.customerName}</td>
-            <td className="px-3 py-3 uppercase">{order.paymentMethod.replaceAll("_", " ")}</td>
-            <td className={`px-3 py-3 font-semibold ${payment === "paid" ? "text-emerald-800" : payment === "failed" ? "text-red-800" : "text-amber-800"}`}>{payments[payment] ?? payment}</td>
-            <td className="px-3 py-3">{statuses[order.status] ?? order.status}</td>
-            <td className="px-3 py-3 text-right font-bold">{formatRupiah(order.total)}</td>
+            <td data-label="No. Pesanan" className="px-3 py-3 font-mono font-bold">{order.orderNumber}</td>
+            <td data-label="Tanggal" className="px-3 py-3">{jakartaDay(new Date(order.createdAt))}</td>
+            <td data-label="Nama Pemesan" className="px-3 py-3 font-semibold">{order.customerName}</td>
+            <td data-label="Metode" className="px-3 py-3 uppercase">{order.paymentMethod.replaceAll("_", " ")}</td>
+            <td data-label="Pembayaran" className={`px-3 py-3 font-semibold ${payment === "paid" ? "text-emerald-800" : payment === "failed" ? "text-red-800" : "text-amber-800"}`}>{payments[payment] ?? payment}</td>
+            <td data-label="Status" className="px-3 py-3">{statuses[order.status] ?? order.status}</td>
+            <td data-label="Total" className="px-3 py-3 text-right font-bold">{formatRupiah(order.total)}</td>
           </tr>;
         })}</tbody>
       </table></div> : <p className="py-8 text-center text-sm text-plum-800">Tidak ada transaksi pada periode ini.</p>}
       <nav aria-label="Halaman laporan" className="mt-4 flex items-center justify-between gap-3 border-t border-plum-100 pt-4 text-xs font-semibold">
-        {filters.page > 1 ? <button type="button" onClick={() => void loadReport({ ...filters, page: filters.page - 1 })} className="rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 cursor-pointer">Sebelumnya</button> : <span />}
-        <span>Halaman {filters.page} / {pages}</span>
-        {filters.page < pages ? <button type="button" onClick={() => void loadReport({ ...filters, page: filters.page + 1 })} className="rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 cursor-pointer">Berikutnya</button> : <span />}
+        {filters.page > 1 ? <button type="button" onClick={() => void loadReport({ ...filters, page: filters.page - 1 })} className="min-h-11 cursor-pointer rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 sm:min-h-0">Sebelumnya</button> : <span />}
+        <span className="text-center">Halaman {filters.page} / {pages}</span>
+        {filters.page < pages ? <button type="button" onClick={() => void loadReport({ ...filters, page: filters.page + 1 })} className="min-h-11 cursor-pointer rounded-xl border border-plum-200 px-4 py-2.5 hover:bg-plum-50 sm:min-h-0">Berikutnya</button> : <span />}
       </nav>
     </section>
   </div>;

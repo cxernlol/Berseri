@@ -6,10 +6,20 @@ import { Footer } from "@/components/common/Footer";
 import { getCatalogPage } from "@/lib/products-server";
 import { CatalogContent } from "@/components/catalog/CatalogContent";
 
+const catalogDescription =
+  "Jelajahi koleksi buket bunga segar terbaik untuk wisuda, anniversary, ulang tahun, pernikahan, dan duka cita di Kembang Berseri.";
+
 export const metadata = {
-  title: "Katalog Buket Bunga - Kembang Berseri Bandung",
-  description:
-    "Jelajahi koleksi buket bunga segar terbaik untuk wisuda, anniversary, ulang tahun, pernikahan, dan duka cita di Kembang Berseri.",
+  title: "Katalog Buket Bunga",
+  description: catalogDescription,
+  alternates: {
+    canonical: "/katalog",
+  },
+  openGraph: {
+    url: "/katalog",
+    title: "Katalog Buket Bunga | Kembang Berseri",
+    description: catalogDescription,
+  },
 };
 
 type Search = { q?: string | string[]; kategori?: string | string[]; harga?: string | string[]; urut?: string | string[]; page?: string | string[] };

@@ -6,7 +6,7 @@ export function canOptimizeProductImage(src: string) {
     const url = new URL(src);
     return url.protocol === "https:" && !url.username && !url.password && !url.port && (
       url.hostname === "images.unsplash.com" ||
-      (url.hostname.split(".").length === 3 && url.hostname.endsWith(".supabase.co") && url.pathname.startsWith(`/storage/v1/object/public/${productImageBucket}/`))
+      getProductImagePath(src) !== null
     );
   } catch {
     return false;

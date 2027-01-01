@@ -6,10 +6,38 @@ import { isDeveloperEmail } from "@/lib/auth/developer";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProductImagePath, isAllowedProductImageUrl, productImageBucket } from "@/lib/products/product-image";
+import { collectSiteImageUrls, defaultSiteContent, normalizeSiteContent, validateSiteContentInput, type SiteContent } from "@/lib/site-content";
+import { getSiteAssetPath, isValidSiteAssetPath, siteAssetBucket } from "@/lib/site-assets";
+import { isValidTrackingNumber, normalizeTrackingNumber } from "@/lib/tracking";
 import type { ProductCategory } from "@/types";
 import { sendOrderInvoice } from "@/lib/invoice-email";
 
 export type AdminActionResult = { success: boolean; message: string };
+
+export async function registerStagedSiteAsset(path: string): Promise<AdminActionResult> {
+  if (!isValidSiteAssetPath(path)) return { success: false, message: "Path foto tidak valid." };
+  try {
+    const db = await getAdminDb();
+    const { error } = await db.from("site_asset_uploads").upsert({ path, created_at: new Date().toISOString() }, { onConflict: "path" });
+    return error ? { success: false, message: "Foto berhasil diunggah, tetapi belum dapat ditandai untuk cleanup." } : { success: true, message: "Foto ditandai untuk cleanup." };
+  } catch {
+    return { success: false, message: "Foto berhasil diunggah, tetapi belum dapat ditandai untuk cleanup." };
+  }
+}
+
+export async function discardStagedSiteAsset(path: string): Promise<AdminActionResult> {
+  if (!isValidSiteAssetPath(path)) return { success: false, message: "Path foto tidak valid." };
+  try {
+    const db = await getAdminDb();
+    const { error: storageError } = await db.storage.from(siteAssetBucket).remove([path]);
+    if (storageError) return { success: false, message: "Foto staged belum dapat dibersihkan." };
+    const { error: deleteError } = await db.from("site_asset_uploads").delete().eq("path", path);
+    if (deleteError) return { success: false, message: "Foto staged dihapus, tetapi tracking cleanup belum dapat dibersihkan." };
+    return { success: true, message: "Foto staged dibersihkan." };
+  } catch {
+    return { success: false, message: "Foto staged belum dapat dibersihkan." };
+  }
+}
 
 export type ProductInput = {
   id?: string;
@@ -108,7 +136,7 @@ export async function saveProduct(input: ProductInput): Promise<AdminActionResul
       : db.from("products").insert({
           id: crypto.randomUUID(),
           ...fields,
-          rating: 5,
+          rating: 0,
           review_count: 0,
           reviews: [],
           is_active: true,
@@ -212,6 +240,7 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
       revalidatePath("/admin");
       return { success: true, message: makeAdmin ? "Admin utama berhasil diturunkan menjadi admin." : "Admin utama berhasil diturunkan menjadi pengguna." };
     }
+
     if (makeAdmin) {
       const { error } = await db.from("admin_users").upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
       if (error) return { success: false, message: "Role admin gagal diberikan." };
@@ -225,6 +254,64 @@ export async function setCustomerAdminRole(id: string, makeAdmin: boolean): Prom
   } catch {
     return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
   }
+}
+
+export async function loadAdminCustomerCRMDetail(
+  customerRecordId: string | null,
+  guestKey: string | null,
+  page = 1,
+  pageSize = 50
+) {
+  const db = await getAdminDb();
+  const safePage = Math.max(1, page);
+  const safePageSize = Math.min(50, Math.max(10, pageSize));
+  const offset = (safePage - 1) * safePageSize;
+  let data: { order_number: string; status: string; payment_status: string; total_amount: number; created_at: string }[] = [];
+  let count = 0;
+  if (customerRecordId) {
+    const result = await db.from("orders")
+      .select("order_number, status, payment_status, total_amount, created_at", { count: "exact" })
+      .eq("customer_id", customerRecordId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + safePageSize - 1);
+    if (result.error) throw result.error;
+    data = result.data ?? [];
+    count = result.count ?? 0;
+  } else {
+    const [result, countResult] = await Promise.all([
+      db.rpc("admin_get_guest_crm_orders", {
+        p_guest_key: guestKey ?? "",
+        p_page: safePage,
+        p_page_size: safePageSize,
+      }),
+      db.rpc("admin_get_guest_crm_count", { p_guest_key: guestKey ?? "" }),
+    ]);
+    if (result.error) throw result.error;
+    if (countResult.error) throw countResult.error;
+    data = (result.data ?? []).map((row: { order_number: string; status: string; payment_status: string; total_amount: number; created_at: string }) => ({
+      order_number: row.order_number,
+      status: row.status,
+      payment_status: row.payment_status,
+      total_amount: row.total_amount,
+      created_at: row.created_at,
+    }));
+    count = Number(countResult.data ?? 0);
+  }
+  return {
+    orders: (data ?? []).map((order) => ({
+      orderNumber: order.order_number,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      total: order.total_amount,
+      createdAt: order.created_at,
+    })),
+    totalSpent: data.reduce((sum, order) => sum + (order.payment_status === "paid" && order.status !== "cancelled" ? order.total_amount : 0), 0),
+    lastOrderAt: data?.[0]?.created_at ?? null,
+    count,
+    page: safePage,
+    pageSize: safePageSize,
+  };
 }
 
 export async function updateOrderStatus(id: string, status: string): Promise<AdminActionResult> {
@@ -265,9 +352,75 @@ export async function updatePaymentStatus(id: string, status: "unpaid" | "paid",
   }
 }
 
+export async function saveSiteContent(input: SiteContent): Promise<AdminActionResult> {
+  const validation = validateSiteContentInput(input);
+  if (!validation.ok) return { success: false, message: validation.message };
+  try {
+    const db = await getAdminDb();
+    const { data: existing, error: existingError } = await db.from("site_content")
+      .select("hero_slides, about_story_image, about_story_alt, about_gallery")
+      .eq("id", "main")
+      .maybeSingle();
+    if (existingError) return { success: false, message: "Konten situs gagal dimuat." };
+    const previous = existing
+      ? normalizeSiteContent({
+          heroSlides: existing.hero_slides,
+          aboutStoryImage: existing.about_story_image,
+          aboutStoryAlt: existing.about_story_alt,
+          aboutGallery: existing.about_gallery,
+        })
+      : normalizeSiteContent(defaultSiteContent);
+    const { content } = validation;
+    const { error } = await db.from("site_content").upsert({
+      id: "main",
+      hero_slides: content.heroSlides,
+      about_story_image: content.aboutStoryImage,
+      about_story_alt: content.aboutStoryAlt,
+      about_gallery: content.aboutGallery,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (error) return { success: false, message: "Konten situs gagal disimpan." };
+
+    updateTag("site-content");
+    revalidatePath("/");
+    revalidatePath("/tentang");
+    revalidatePath("/admin/konten");
+
+    const { data: latest, error: latestError } = await db.from("site_content")
+      .select("hero_slides, about_story_image, about_story_alt, about_gallery")
+      .eq("id", "main")
+      .maybeSingle();
+    if (latestError) return { success: true, message: "Konten situs berhasil disimpan, tetapi cleanup foto lama belum dapat diperiksa." };
+    const latestContent = latest
+      ? normalizeSiteContent({
+          heroSlides: latest.hero_slides,
+          aboutStoryImage: latest.about_story_image,
+          aboutStoryAlt: latest.about_story_alt,
+          aboutGallery: latest.about_gallery,
+        })
+      : normalizeSiteContent(defaultSiteContent);
+    const usedAssetPaths = new Set(collectSiteImageUrls(latestContent).map(getSiteAssetPath).filter((path): path is string => Boolean(path)));
+    const unusedAssetPaths = [...new Set(collectSiteImageUrls(previous).map(getSiteAssetPath).filter((path): path is string => Boolean(path)))]
+      .filter((path) => !usedAssetPaths.has(path));
+    if (unusedAssetPaths.length) {
+      try {
+        const { error: storageError } = await db.storage.from(siteAssetBucket).remove(unusedAssetPaths);
+        if (storageError) return { success: true, message: "Konten situs berhasil disimpan, tetapi foto lama belum terhapus dari penyimpanan." };
+      } catch {
+        return { success: true, message: "Konten situs berhasil disimpan, tetapi foto lama belum terhapus dari penyimpanan." };
+      }
+    }
+    const { error: trackingError } = await db.from("site_asset_uploads").delete().in("path", [...usedAssetPaths]);
+    if (trackingError) return { success: true, message: "Konten situs berhasil disimpan, tetapi tracking foto belum dapat dibersihkan." };
+    return { success: true, message: "Konten situs berhasil disimpan." };
+  } catch {
+    return { success: false, message: "Akses admin atau koneksi database tidak tersedia." };
+  }
+}
+
 export async function updateTrackingNumber(id: string, trackingNumber: string): Promise<AdminActionResult> {
-  const value = trackingNumber.trim();
-  if (value.length > 100) return { success: false, message: "Nomor resi maksimal 100 karakter." };
+  const value = normalizeTrackingNumber(trackingNumber);
+  if (value && !isValidTrackingNumber(value)) return { success: false, message: "Nomor resi maksimal 100 karakter tanpa karakter kontrol." };
   try {
     const db = await getAdminDb();
     const { error } = await db.from("orders").update({ tracking_number: value || null }).eq("id", id);

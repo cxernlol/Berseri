@@ -7,7 +7,7 @@ type Language = "id" | "en";
 
 const translations: Record<string, string> = {
   "Dashboard toko": "Store dashboard",
-  "Kelola pesanan, katalog, stok, dan pelanggan.": "Manage orders, catalog, inventory, and customers.",
+  "Kelola pesanan, katalog, stok, pelanggan, dan konten.": "Manage orders, catalog, inventory, customers, and content.",
   "Menu utama": "Main menu",
   Pesanan: "Orders",
   Pelanggan: "Customers",
@@ -16,6 +16,35 @@ const translations: Record<string, string> = {
   "Perkecil menu": "Collapse menu",
   "Lihat website toko": "View store website",
   "Lihat website": "View website",
+  Konten: "Content",
+  "Konten beranda dan Tentang Kami": "Homepage and About Us content",
+  "Atur slide hero di beranda serta foto Kisah Kami dan galeri di halaman Tentang Kami. Perubahan baru tampil di toko setelah disimpan.": "Manage the homepage hero slides plus the Our Story photo and gallery on the About Us page. Changes appear in the store after saving.",
+  "Hero slider beranda": "Homepage hero slider",
+  "Tampil di bagian paling atas beranda. Maksimal 6 slide.": "Shown at the very top of the homepage. Up to 6 slides.",
+  "Tambah slide": "Add slide",
+  "Naikkan slide": "Move slide up",
+  "Turunkan slide": "Move slide down",
+  "Judul slide": "Slide title",
+  Subjudul: "Subtitle",
+  "Teks tombol": "Button text",
+  "Tautan tombol": "Button link",
+  "Teks alternatif gambar (alt)": "Image alt text",
+  "Deskripsi singkat isi foto": "Short description of the photo",
+  "Kisah Kami (Tentang Kami)": "Our Story (About Us)",
+  "Foto utama di samping cerita Kembang Berseri pada halaman Tentang Kami.": "Main photo next to Kembang Berseri's story on the About Us page.",
+  "Galeri Karya (Tentang Kami)": "Gallery (About Us)",
+  "Foto kotak pada bagian Galeri di halaman Tentang Kami. Maksimal 12 foto.": "Square photos in the Gallery section of the About Us page. Up to 12 photos.",
+  "Unggah foto": "Upload photo",
+  "Mengunggah foto…": "Uploading photo…",
+  "Pratinjau foto": "Photo preview",
+  "Disarankan 1920×1080. JPG, PNG, WebP, atau AVIF, maks. 8 MB.": "Recommended 1920×1080. JPG, PNG, WebP, or AVIF, max. 8 MB.",
+  "Disarankan rasio 4:3. JPG, PNG, WebP, atau AVIF, maks. 8 MB.": "Recommended 4:3 ratio. JPG, PNG, WebP, or AVIF, max. 8 MB.",
+  "Disarankan foto persegi. Maks. 8 MB.": "Square photo recommended. Max. 8 MB.",
+  "JPG, PNG, WebP, atau AVIF, maks. 8 MB.": "JPG, PNG, WebP, or AVIF, max. 8 MB.",
+  "Ada perubahan yang belum disimpan.": "You have unsaved changes.",
+  "Semua perubahan sudah tersimpan.": "All changes are saved.",
+  "Batalkan perubahan": "Discard changes",
+  "Simpan perubahan": "Save changes",
   "Operasional toko": "Store operations",
   "Ringkasan operasional tidak tersedia.": "Store overview is unavailable.",
   "Stok habis": "Out of stock",
@@ -432,7 +461,6 @@ const translations: Record<string, string> = {
   "Contoh: 'Tolong tuliskan selamat ulang tahun di kartu untuk Mama', atau permintaan khusus lainnya...": "Example: 'Please write happy birthday for Mom on the card,' or add another special request...",
   "Merangkai Cinta Sejak 2021": "Arranging Love Since 2021",
   "Kami percaya bahwa bunga adalah bahasa universal yang mampu mengungkapkan perasaan terdalam — rasa syukur, cinta, simpati, dan kebahagiaan.": "We believe flowers are a universal language that can express our deepest feelings — gratitude, love, sympathy, and joy.",
-  "4.8 / 5 dari 500+ ulasan pelanggan": "4.8 / 5 from 500+ customer reviews",
   "Kisah Kami": "Our Story",
   "Berawal dari Sebuah Mimpi": "It Started with a Dream",
   "Kembang Berseri dimulai dari kecintaan seorang florist muda bernama Sari terhadap bunga. Di sudut kecil Bandung, ia mulai merangkai buket untuk teman-temannya yang akan wisuda, ulang tahun, dan perayaan lainnya.": "Kembang Berseri began with a young florist named Sari and her love of flowers. In a small corner of Bandung, she started arranging bouquets for friends celebrating graduations, birthdays, and other occasions.",
@@ -597,6 +625,24 @@ const translations: Record<string, string> = {
 
 translations["Syarat & Ketentuan"] = "Terms & Conditions";
 translations["Kebijakan Privasi"] = "Privacy Policy";
+translations["Lacak Pesanan"] = "Track Order";
+translations["Dashboard admin"] = "Admin dashboard";
+translations["Lacak Pesanan & Pengiriman"] = "Track Order & Delivery";
+translations["Tempel nomor pesanan (contoh: "] = "Paste order number (example: ";
+translations['") untuk melihat status pesanan dan nomor resi pengiriman.'] = ') to view order status and shipping tracking number.';
+translations["Masukkan nomor pesanan..."] = "Enter order number...";
+translations["Nomor pesanan"] = "Order number";
+translations["Melacak…"] = "Tracking…";
+translations["Hasil pelacakan pesanan"] = "Order tracking result";
+translations["Dibuat "] = "Created ";
+translations["Informasi Pengiriman"] = "Delivery Information";
+translations["Nomor Resi / Tracking"] = "Tracking Number";
+translations["Salin resi"] = "Copy tracking number";
+translations["Disalin"] = "Copied";
+translations["Belum tersedia (sedang disiapkan)"] = "Not available yet (being prepared)";
+translations["Tujuan & Jadwal"] = "Destination & Schedule";
+translations["Area pengiriman"] = "Delivery area";
+translations["Timeline Pesanan"] = "Order Timeline";
 const translationPairs = Object.entries(translations);
 const translators = {
   en: makeTranslator([...translationPairs]),

@@ -9,7 +9,11 @@ type SearchParams = Promise<{
 }>;
 
 export const metadata = {
-  title: "Status Pembayaran | Kembang Berseri",
+  title: "Status Pembayaran",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function CheckoutFinishPage({ searchParams }: { searchParams: SearchParams }) {
