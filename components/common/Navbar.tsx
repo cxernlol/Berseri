@@ -273,7 +273,9 @@ export function Navbar({ transparent }: NavbarProps) {
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
-                    active ? "font-bold text-white" : "font-light opacity-80"
+                    active
+                      ? cn("font-bold", isTransparent ? "text-white" : "text-plum-900")
+                      : "font-light opacity-80"
                   )}
                 >
                   {link.name}
@@ -287,7 +289,9 @@ export function Navbar({ transparent }: NavbarProps) {
               onClick={() => setMobileMenuOpen(false)}
               className={cn(
                 "relative text-xs uppercase tracking-[0.2em] py-2 transition-colors",
-                isActive("/lacak") ? "font-bold text-white" : "font-light opacity-80"
+                isActive("/lacak")
+                  ? cn("font-bold", isTransparent ? "text-white" : "text-plum-900")
+                  : "font-light opacity-80"
               )}
             >
               Lacak Pesanan

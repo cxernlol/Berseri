@@ -109,7 +109,7 @@ export default async function PurchaseHistoryPage({ searchParams }: { searchPara
             </div>
 
             <details className="mt-3">
-<summary className="flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-xs font-semibold text-plum-700 hover:bg-plum-50 sm:min-h-9">Lihat detail pesanan</summary>
+<summary className="min-h-11 cursor-pointer rounded-lg px-2 text-xs font-semibold text-plum-700 hover:bg-plum-50 sm:min-h-9">Lihat detail pesanan</summary>
             <div className="mt-3 grid gap-5 border-t border-plum-100 pt-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(240px,1fr)]">
               <div className="flex flex-col justify-between gap-4">
                 <div>

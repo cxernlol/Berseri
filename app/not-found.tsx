@@ -1,13 +1,9 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-
-export const metadata: Metadata = {
-  title: "Halaman Tidak Ditemukan",
-};
 
 export default function NotFound() {
   return (
     <main className="flex min-h-screen flex-1 items-center justify-center bg-pastel-bg px-4 py-24">
+      <title>Halaman Tidak Ditemukan</title>
       <div className="max-w-md text-center">
         <p className="font-brand text-5xl text-plum-700">404</p>
         <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold text-plum-900">

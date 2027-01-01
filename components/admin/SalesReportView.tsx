@@ -126,7 +126,7 @@ export function SalesReportView({ orders: initialOrders, summary: initialSummary
       </div>)}
     </div>
     <section className="rounded-2xl border border-plum-100 bg-white p-4 sm:p-6">
-      {orders.length ? <div><table className="responsive-admin-table w-full min-w-[680px] text-left text-xs">
+      {orders.length ? <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-[680px] text-left text-xs">
         <thead className="uppercase text-plum-800"><tr>{["No. Pesanan", "Tanggal", "Nama Pemesan", "Metode", "Pembayaran", "Status", "Total"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead>
         <tbody className="divide-y divide-plum-100">{orders.map((order) => {
           const payment = reportPaymentStatus(order);

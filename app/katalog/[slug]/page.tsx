@@ -165,7 +165,7 @@ async function ProductDetailContent({
             >
               {relatedProducts.map((p) => (
                 <div key={p.id} className="w-[68vw] max-w-[260px] shrink-0 snap-start sm:w-auto sm:max-w-none">
-                  <ProductCard product={p} />
+                  <ProductCard product={p} imageSizes="(max-width: 640px) 72vw, (max-width: 1024px) 50vw, 25vw" />
                 </div>
               ))}
             </div>

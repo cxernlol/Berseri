@@ -12,9 +12,10 @@ import { useToast } from "@/components/ui/Toast";
 
 interface ProductCardProps {
   product: Product;
+  imageSizes?: string;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, imageSizes = "(max-width: 640px) 44vw, (max-width: 1024px) 50vw, 25vw" }: ProductCardProps) {
   const addToCart = useAddToCart();
   const { openCart } = useCart();
   const { showToast } = useToast();
@@ -73,7 +74,7 @@ export function ProductCard({ product }: ProductCardProps) {
               alt={product.nama}
               fill
               unoptimized={!canOptimizeProductImage(product.gambar)}
-              sizes="(max-width: 640px) 70vw, (max-width: 1024px) 50vw, 25vw"
+              sizes={imageSizes}
               className="object-cover motion-safe:group-hover:scale-[1.02] transition-transform duration-200 ease-out"
             />
 
@@ -90,7 +91,7 @@ export function ProductCard({ product }: ProductCardProps) {
             <button
               type="button"
               onClick={handleToggleLike}
-              className="absolute top-2 right-2 z-20 grid h-10 w-10 place-items-center rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform ui-press sm:top-3 sm:right-3 sm:h-11 sm:w-11"
+              className="absolute top-2 right-2 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/80 backdrop-blur-xs text-plum-900 hover:bg-white shadow-xs transition-transform ui-press sm:top-3 sm:right-3"
               aria-label={isLiked ? `Hapus ${product.nama} dari wishlist` : `Simpan ${product.nama} ke wishlist`}
               aria-pressed={isLiked}
             >
@@ -144,7 +145,7 @@ export function ProductCard({ product }: ProductCardProps) {
               <div className="min-w-0">
                 {soldOut ? <span className="mb-1 block text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-rose-600">Habis</span> : null}
                 {lowStock ? <span className="mb-1 block text-[9px] sm:text-[10px] font-semibold text-amber-700">Stok tersisa {product.stockQuantity}</span> : null}
-                <div className="text-[13px] leading-tight sm:text-lg font-bold text-plum-800 whitespace-nowrap">
+                <div className="text-[13px] leading-tight sm:text-lg font-bold text-plum-800 break-words">
                   {formatRupiah(product.harga)}
                 </div>
                 {product.hargaAsli && (
@@ -158,7 +159,7 @@ export function ProductCard({ product }: ProductCardProps) {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={Boolean(soldOut)}
-                className={`relative z-20 grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-full transition-colors duration-200 ui-press shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800 ${
+                className={`relative z-20 grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors duration-200 ui-press shadow-xs disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-pastel-pink disabled:hover:text-plum-800 ${
                   justAdded
                     ? "bg-emerald-600 text-white"
                     : "bg-pastel-pink text-plum-800 hover:bg-plum-600 hover:text-white"

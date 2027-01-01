@@ -15,6 +15,27 @@ type RateLimitRow = {
   retry_after: number;
 };
 
+const fallbackCounters = new Map<string, { windowStart: number; count: number }>();
+
+function checkFallback(rule: RateLimitRule) {
+  const now = Date.now();
+  const key = `${rule.bucket}:${rule.subject}`;
+  const windowMs = rule.windowSeconds * 1000;
+  const current = fallbackCounters.get(key);
+  const entry = !current || now - current.windowStart >= windowMs
+    ? { windowStart: now, count: 0 }
+    : current;
+  entry.count += 1;
+  fallbackCounters.set(key, entry);
+  if (fallbackCounters.size > 5000) fallbackCounters.clear();
+  const retryAfter = Math.max(Math.ceil((entry.windowStart + windowMs - now) / 1000), 1);
+  return {
+    allowed: entry.count <= rule.limit,
+    remaining: Math.max(rule.limit - entry.count, 0),
+    retryAfter,
+  };
+}
+
 export function getClientIp(request: Request) {
   const candidates = [
     request.headers.get("x-real-ip"),
@@ -47,9 +68,8 @@ export async function checkRateLimit(rule: RateLimitRule) {
       retryAfter: Math.max(Number(row.retry_after) || 1, 1),
     };
   } catch (error) {
-    // Fail open so a database hiccup never blocks checkout or order tracking.
     console.error("Rate limit check failed", rule.bucket, error);
-    return { allowed: true, remaining: rule.limit, retryAfter: 0 };
+    return checkFallback(rule);
   }
 }
 

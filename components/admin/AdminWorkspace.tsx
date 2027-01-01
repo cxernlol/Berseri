@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -193,7 +193,19 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   const roleHoldCompleted = useRef(false);
   const roleDialogRef = useRef<HTMLElement | null>(null);
   const deleteDialogRef = useRef<HTMLElement | null>(null);
+  const customerDetailDialogRef = useRef<HTMLElement | null>(null);
   const previousDialogFocus = useRef<HTMLElement | null>(null);
+  const previousCustomerDetailFocus = useRef<HTMLElement | null>(null);
+  const customerDetailRequestRef = useRef(0);
+
+  const closeCustomerDetail = useCallback(() => {
+    customerDetailRequestRef.current += 1;
+    setCustomerDetailTarget(null);
+    setCustomerDetail(null);
+    setCustomerDetailError("");
+    setLoadingCustomerDetail(false);
+    window.requestAnimationFrame(() => previousCustomerDetailFocus.current?.focus());
+  }, []);
 
   useEffect(() => () => {
     if (deleteHoldInterval.current) clearInterval(deleteHoldInterval.current);
@@ -246,6 +258,16 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
     const dialog = customerToChangeRole ? roleDialogRef.current : deleteDialogRef.current;
     window.requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("select:not([disabled]), button:not([disabled])")?.focus());
   }, [customerToChangeRole, deleteTargetId]);
+
+  useEffect(() => {
+    if (!customerDetailTarget) return;
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") closeCustomerDetail();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    window.requestAnimationFrame(() => customerDetailDialogRef.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus());
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [customerDetailTarget, closeCustomerDetail]);
 
   async function fetchOrders(q: string, status: string, payment: string, page = 1, syncUrl = true) {
     orderAbortRef.current?.abort();
@@ -653,16 +675,37 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
   }
 
   async function openCustomerDetail(customer: AdminCustomer) {
+    const requestId = ++customerDetailRequestRef.current;
     setCustomerDetailTarget(customer);
     setCustomerDetail(null);
     setCustomerDetailError("");
     setLoadingCustomerDetail(true);
     try {
-      setCustomerDetail(await loadAdminCustomerCRMDetail(customer.customerRecordId, customer.guestPhone));
+      const detail = await loadAdminCustomerCRMDetail(customer.customerRecordId, customer.guestPhone);
+      if (requestId !== customerDetailRequestRef.current) return;
+      setCustomerDetail(detail);
     } catch {
+      if (requestId !== customerDetailRequestRef.current) return;
       setCustomerDetailError("Detail pelanggan gagal dimuat.");
     } finally {
-      setLoadingCustomerDetail(false);
+      if (requestId === customerDetailRequestRef.current) setLoadingCustomerDetail(false);
+    }
+  }
+
+  async function loadCustomerDetailPage(page: number) {
+    if (!customerDetailTarget) return;
+    const requestId = ++customerDetailRequestRef.current;
+    setLoadingCustomerDetail(true);
+    setCustomerDetailError("");
+    try {
+      const detail = await loadAdminCustomerCRMDetail(customerDetailTarget.customerRecordId, customerDetailTarget.guestPhone, page);
+      if (requestId !== customerDetailRequestRef.current) return;
+      setCustomerDetail(detail);
+    } catch {
+      if (requestId !== customerDetailRequestRef.current) return;
+      setCustomerDetailError("Detail pelanggan gagal dimuat.");
+    } finally {
+      if (requestId === customerDetailRequestRef.current) setLoadingCustomerDetail(false);
     }
   }
 
@@ -1009,18 +1052,18 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           </div>
         </div>
         {visibleCustomers.length === 0 ? <EmptyState text={customers.length ? "Tidak ada pelanggan yang cocok." : "Belum ada pengguna terdaftar."} /> : <div className="overflow-x-auto"><table className="responsive-admin-table w-full min-w-212.5 text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-plum-800/60"><tr><th className="px-3 py-3">Nama</th><th className="px-3 py-3">Akun</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Telepon</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Pesanan</th><th className="px-3 py-3">Total belanja</th><th className="px-3 py-3">Terdaftar</th><th className="px-3 py-3">Aksi</th></tr></thead><tbody className="divide-y divide-plum-100">{pagedCustomers.map((customer) => <tr key={customer.id} className="transition-colors hover:bg-pastel-bg/60"><td data-label="Nama" className="px-3 py-3"><div className="flex items-center gap-2.5"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pastel-pink text-[11px] font-bold text-plum-800">{customer.name.trim().charAt(0).toUpperCase() || "?"}</span><span className="font-semibold text-plum-950">{customer.name}</span></div></td><td data-label="Akun" className="px-3 py-3">{customer.accountType === "registered" ? <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-900">Terdaftar</span> : <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-900">Tanpa akun</span>}</td><td data-label="Role" className="px-3 py-3">{customer.isPrimaryAdmin ? <span className="inline-block rounded-full bg-plum-900 px-2.5 py-1 text-[10px] font-bold text-white">Admin utama</span> : customer.isAdmin ? <span className="inline-block rounded-full bg-pastel-pink px-2.5 py-1 text-[10px] font-bold text-plum-800">Admin</span> : <span className="inline-block rounded-full border border-plum-200 bg-pastel-bg px-2.5 py-1 text-[10px] font-semibold text-plum-800/80">{customer.accountType === "guest" ? "Tamu" : "Pengguna"}</span>}</td><td data-label="Telepon" className="px-3 py-3 text-plum-900 tabular-nums">{customer.phone}</td><td data-label="Email" className="px-3 py-3 text-plum-900">{customer.email ?? "—"}</td><td data-label="Pesanan" className="px-3 py-3 font-semibold text-plum-900 tabular-nums">{customer.orderCount}</td><td data-label="Total belanja" className="px-3 py-3 whitespace-nowrap font-semibold text-plum-900">{formatRupiah(customer.totalSpent)}</td><td data-label="Terdaftar" className="px-3 py-3 whitespace-nowrap text-plum-900 tabular-nums">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Aksi" className="px-3 py-3"><div className="flex items-center gap-2">
-              <button type="button" title="Lihat detail CRM" aria-label={`Lihat detail CRM ${customer.name}`} onClick={() => void openCustomerDetail(customer)} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50"><Eye aria-hidden="true" className="h-4 w-4" /></button>
+              <button type="button" title="Lihat detail CRM" aria-label={`Lihat detail CRM ${customer.name}`} onClick={(event) => { previousCustomerDetailFocus.current = event.currentTarget; void openCustomerDetail(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50"><Eye aria-hidden="true" className="h-4 w-4" /></button>
               {customer.accountType === "registered" && canManageRoles && (!customer.isPrimaryAdmin || canDemotePrimary) ? <button type="button" disabled={busyId === customer.id} title="Edit pengguna" aria-label={`Edit pengguna ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; roleHoldCompleted.current = false; setRoleHoldProgress(0); setSelectedRole(customer.isPrimaryAdmin ? "primary" : customer.isAdmin ? "admin" : "user"); setCustomerToChangeRole(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 bg-white text-plum-800 transition-colors hover:bg-plum-50 disabled:opacity-50"><Edit3 aria-hidden="true" className="h-4 w-4" /></button> : null}
               {customer.accountType === "registered" && !customer.isPrimaryAdmin && (!customer.isAdmin || canManageRoles) ? <button type="button" disabled={busyId === customer.id} title="Hapus akun" aria-label={`Hapus akun ${customer.name}`} onClick={(event) => { previousDialogFocus.current = event.currentTarget; setDeleteHoldProgress(0); deleteHoldCompleted.current = false; setCustomerToDelete(customer); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-red-200 bg-white text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"><Trash2 aria-hidden="true" className="h-4 w-4" /></button> : null}
             </div></td></tr>)}</tbody></table></div>}
         {visibleCustomers.length > customerPageSize ? <div className="mt-5 flex items-center justify-between gap-3 border-t border-plum-100 pt-4"><button type="button" disabled={effectiveCustomerPage === 1} onClick={() => setCustomerPage(Math.max(1, effectiveCustomerPage - 1))} className="min-h-10 cursor-pointer rounded-xl border border-plum-200 bg-white px-4 text-xs font-semibold text-plum-800 hover:bg-plum-50 disabled:cursor-not-allowed disabled:opacity-50">Sebelumnya</button><span className="text-xs font-medium text-plum-800/70">Halaman {effectiveCustomerPage} dari {customerPageCount}</span><button type="button" disabled={effectiveCustomerPage === customerPageCount} onClick={() => setCustomerPage(Math.min(customerPageCount, effectiveCustomerPage + 1))} className="min-h-10 cursor-pointer rounded-xl border border-plum-200 bg-white px-4 text-xs font-semibold text-plum-800 hover:bg-plum-50 disabled:cursor-not-allowed disabled:opacity-50">Selanjutnya</button></div> : null}
       </section> : null}
 
-      {customerDetailTarget ? <div className="fixed inset-0 z-100 grid place-items-center bg-plum-950/50 px-3 py-4 backdrop-blur-sm sm:px-4 sm:py-8" onClick={(event) => { if (event.target === event.currentTarget) { setCustomerDetailTarget(null); setCustomerDetail(null); } }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="customer-detail-title" className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-plum-100 bg-white p-4 shadow-2xl sm:p-6">
-          <div className="flex items-start justify-between gap-3"><div><h2 id="customer-detail-title" className="text-lg font-bold">{customerDetailTarget.name}</h2><p className="mt-1 text-xs text-plum-800/75">{customerDetailTarget.email ?? customerDetailTarget.phone}</p></div><button type="button" aria-label="Tutup detail pelanggan" onClick={() => { setCustomerDetailTarget(null); setCustomerDetail(null); }} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 text-plum-800 hover:bg-plum-50"><X aria-hidden="true" className="h-4 w-4" /></button></div>
+      {customerDetailTarget ? <div className="fixed inset-0 z-100 grid place-items-center bg-plum-950/50 px-3 py-4 backdrop-blur-sm sm:px-4 sm:py-8" onClick={(event) => { if (event.target === event.currentTarget) closeCustomerDetail(); }}>
+        <section ref={customerDetailDialogRef} onKeyDown={trapDialogFocus} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="customer-detail-title" className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-plum-100 bg-white p-4 shadow-2xl sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h2 id="customer-detail-title" className="text-lg font-bold">{customerDetailTarget.name}</h2><p className="mt-1 text-xs text-plum-800/75">{customerDetailTarget.email ?? customerDetailTarget.phone}</p></div><button type="button" aria-label="Tutup detail pelanggan" onClick={closeCustomerDetail} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-plum-200 text-plum-800 hover:bg-plum-50"><X aria-hidden="true" className="h-4 w-4" /></button></div>
           <div className="mt-5 grid gap-3 sm:grid-cols-3"><Metric title="Pesanan" value={customerDetailTarget.orderCount} note="Total riwayat" icon={ShoppingBag} /><Metric title="Total belanja" value={formatRupiah(customerDetailTarget.totalSpent)} note="Semua pesanan" icon={TrendingUp} /><Metric title="Pesanan terakhir" value={customerDetailTarget.lastOrderAt ? new Date(customerDetailTarget.lastOrderAt).toLocaleDateString(dateLocale) : "—"} note="Tanggal terbaru" icon={ClipboardList} /></div>
-          {loadingCustomerDetail ? <p className="mt-5 text-sm text-plum-800/75">Memuat riwayat pesanan…</p> : customerDetailError ? <p role="alert" className="mt-5 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{customerDetailError}</p> : customerDetail?.orders.length ? <div className="mt-5"><table className="responsive-admin-table w-full text-left text-xs"><thead className="text-[10px] uppercase text-plum-800/60"><tr><th className="px-2 py-2 sm:px-3">Pesanan</th><th className="px-2 py-2 sm:px-3">Tanggal</th><th className="px-2 py-2 sm:px-3">Status</th><th className="px-2 py-2 text-right sm:px-3">Total</th></tr></thead><tbody className="divide-y divide-plum-100">{customerDetail.orders.map((order) => <tr key={order.orderNumber}><td data-label="Pesanan" className="px-2 py-3 font-mono font-bold sm:px-3">{order.orderNumber}</td><td data-label="Tanggal" className="px-2 py-3 sm:px-3">{new Date(order.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Status" className="px-2 py-3 sm:px-3">{orderStatusLabel[order.status] ?? order.status}</td><td data-label="Total" className="px-2 py-3 text-right font-semibold sm:px-3">{formatRupiah(order.total)}</td></tr>)}</tbody></table></div> : <EmptyState text="Belum ada riwayat pesanan." />}
+          {loadingCustomerDetail ? <p className="mt-5 text-sm text-plum-800/75">Memuat riwayat pesanan…</p> : customerDetailError ? <p role="alert" className="mt-5 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{customerDetailError}</p> : customerDetail?.orders.length ? <div className="mt-5"><table className="responsive-admin-table w-full text-left text-xs"><thead className="text-[10px] uppercase text-plum-800/60"><tr><th className="px-2 py-2 sm:px-3">Pesanan</th><th className="px-2 py-2 sm:px-3">Tanggal</th><th className="px-2 py-2 sm:px-3">Status</th><th className="px-2 py-2 text-right sm:px-3">Total</th></tr></thead><tbody className="divide-y divide-plum-100">{customerDetail.orders.map((order) => <tr key={order.orderNumber}><td data-label="Pesanan" className="px-2 py-3 font-mono font-bold sm:px-3">{order.orderNumber}</td><td data-label="Tanggal" className="px-2 py-3 sm:px-3">{new Date(order.createdAt).toLocaleDateString(dateLocale)}</td><td data-label="Status" className="px-2 py-3 sm:px-3">{orderStatusLabel[order.status] ?? order.status}</td><td data-label="Total" className="px-2 py-3 text-right font-semibold sm:px-3">{formatRupiah(order.total)}</td></tr>)}</tbody></table>{customerDetail.count > customerDetail.pageSize ? <div className="mt-4 flex items-center justify-between gap-3 border-t border-plum-100 pt-4"><button type="button" disabled={customerDetail.page === 1} onClick={() => void loadCustomerDetailPage(customerDetail.page - 1)} className="min-h-10 cursor-pointer rounded-xl border border-plum-200 px-4 text-xs font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">Sebelumnya</button><span className="text-xs text-plum-800/70">Halaman {customerDetail.page} dari {Math.ceil(customerDetail.count / customerDetail.pageSize)}</span><button type="button" disabled={customerDetail.page >= Math.ceil(customerDetail.count / customerDetail.pageSize)} onClick={() => void loadCustomerDetailPage(customerDetail.page + 1)} className="min-h-10 cursor-pointer rounded-xl border border-plum-200 px-4 text-xs font-semibold text-plum-800 hover:bg-plum-50 disabled:opacity-50">Selanjutnya</button></div> : null}</div> : <EmptyState text="Belum ada riwayat pesanan." />}
         </section>
       </div> : null}
 

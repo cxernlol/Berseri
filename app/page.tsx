@@ -151,7 +151,7 @@ async function HomeCatalog() {
       >
         {products.map((product) => (
           <div key={product.id} className="w-[72vw] max-w-[280px] shrink-0 snap-start sm:w-auto sm:max-w-none">
-            <ProductCard product={product} />
+            <ProductCard product={product} imageSizes="(max-width: 640px) 72vw, (max-width: 1024px) 50vw, 25vw" />
           </div>
         ))}
       </div>

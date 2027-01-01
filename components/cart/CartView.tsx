@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { canOptimizeProductImage } from "@/lib/products/product-image";
@@ -32,6 +32,43 @@ export function CartView() {
   const { showToast } = useToast();
   const [voucherInput, setVoucherInput] = useState("");
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const clearCancelRef = useRef<HTMLButtonElement | null>(null);
+  const previousClearFocus = useRef<HTMLElement | null>(null);
+
+  const closeClearConfirm = useCallback(() => {
+    setShowClearConfirm(false);
+    window.requestAnimationFrame(() => previousClearFocus.current?.focus());
+  }, []);
+
+  function openClearConfirm() {
+    previousClearFocus.current = document.activeElement as HTMLElement | null;
+    setShowClearConfirm(true);
+  }
+
+  useEffect(() => {
+    if (!showClearConfirm) return;
+    window.requestAnimationFrame(() => clearCancelRef.current?.focus());
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") closeClearConfirm();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [showClearConfirm, closeClearConfirm]);
+
+  function trapClearFocus(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab") return;
+    const elements = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled])"));
+    if (!elements.length) return;
+    const first = elements[0];
+    const last = elements[elements.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   if (!isLoaded) {
     return (
@@ -92,7 +129,7 @@ export function CartView() {
 
         <button
           type="button"
-          onClick={() => setShowClearConfirm(true)}
+          onClick={openClearConfirm}
           className="text-xs font-bold text-rose-600 hover:text-rose-800 hover:underline transition-colors"
         >
           Kosongkan
@@ -102,15 +139,14 @@ export function CartView() {
       {showClearConfirm ? (
         <div
           className="fixed inset-0 z-100 grid place-items-center bg-plum-950/50 px-4 backdrop-blur-sm"
-          onClick={(event) => { if (event.target === event.currentTarget) setShowClearConfirm(false); }}
-          onKeyDown={(event) => { if (event.key === "Escape") setShowClearConfirm(false); }}
+          onClick={(event) => { if (event.target === event.currentTarget) closeClearConfirm(); }}
         >
-          <section role="alertdialog" aria-modal="true" aria-labelledby="clear-cart-title" aria-describedby="clear-cart-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
+          <section onKeyDown={trapClearFocus} role="alertdialog" aria-modal="true" aria-labelledby="clear-cart-title" aria-describedby="clear-cart-description" className="w-full max-w-md rounded-2xl border border-plum-100 bg-white p-5 shadow-2xl sm:p-6">
             <h2 id="clear-cart-title" className="text-center text-lg font-bold text-plum-950">Kosongkan keranjang?</h2>
             <p id="clear-cart-description" className="mt-3 text-center text-sm leading-6 text-plum-800/75">Semua buket di keranjang akan dihapus. Tindakan ini tidak dapat dibatalkan.</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button type="button" autoFocus onClick={() => setShowClearConfirm(false)} className="min-h-11 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg">Batal</button>
-              <button type="button" onClick={() => { clearCart(); showToast("Keranjang berhasil dikosongkan.", "info"); setShowClearConfirm(false); }} className="min-h-11 cursor-pointer rounded-xl bg-red-800 px-5 text-sm font-bold text-white hover:bg-red-900">Kosongkan</button>
+              <button ref={clearCancelRef} type="button" onClick={closeClearConfirm} className="min-h-11 cursor-pointer rounded-xl border border-plum-200 bg-white px-5 text-sm font-semibold text-plum-900 hover:bg-pastel-bg">Batal</button>
+              <button type="button" onClick={() => { clearCart(); showToast("Keranjang berhasil dikosongkan.", "info"); closeClearConfirm(); }} className="min-h-11 cursor-pointer rounded-xl bg-red-800 px-5 text-sm font-bold text-white hover:bg-red-900">Kosongkan</button>
             </div>
           </section>
         </div>

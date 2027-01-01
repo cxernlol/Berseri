@@ -160,49 +160,27 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
   const db = await getAdminDb();
   const customerRows: { id: string; auth_user_id: string | null; full_name: string; email: string | null; phone: string | null; created_at: string }[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).range(offset, offset + 999);
+    const { data, error } = await db.from("customers").select("id, auth_user_id, full_name, email, phone, created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 999);
     if (error) throw error;
     customerRows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  const orderRows: { customer_id: string | null; customer_name_snapshot: string | null; customer_phone_snapshot: string | null; customer_email_snapshot: string | null; total_amount: number; created_at: string }[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await db.from("orders").select("customer_id, customer_name_snapshot, customer_phone_snapshot, customer_email_snapshot, total_amount, created_at").order("created_at", { ascending: false }).range(offset, offset + 999);
-    if (error) throw error;
-    orderRows.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  const [countsResult, adminsResult] = await Promise.all([
+  const [countsResult, adminsResult, registeredTotalsResult, guestTotalsResult] = await Promise.all([
     db.from("customer_order_counts").select("customer_id, order_count"),
     db.from("admin_users").select("email, is_primary_admin"),
+    db.rpc("admin_get_customer_crm_totals"),
+    db.rpc("admin_get_guest_crm_totals"),
   ]);
-  if (countsResult.error || adminsResult.error) throw countsResult.error ?? adminsResult.error;
-  const counts = new Map((countsResult.data ?? []).map((row) => [row.customer_id, row.order_count]));
-  const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
-  const orderTotals = new Map<string, { total: number; lastAt: string | null }>();
-  const guestOrders = new Map<string, { name: string; email: string | null; phone: string; createdAt: string; lastAt: string; orderCount: number; total: number }>();
-  for (const order of orderRows) {
-    if (order.customer_id) {
-      const current = orderTotals.get(order.customer_id) ?? { total: 0, lastAt: null };
-      orderTotals.set(order.customer_id, { total: current.total + order.total_amount, lastAt: current.lastAt ?? order.created_at });
-    } else {
-      const phone = order.customer_phone_snapshot?.trim() ?? "";
-      const email = order.customer_email_snapshot?.trim().toLowerCase() ?? "";
-      const key = phone.replace(/\D/g, "") || email;
-      if (!key) continue;
-      const current = guestOrders.get(key);
-      const createdAt = current?.createdAt && current.createdAt < order.created_at ? current.createdAt : order.created_at;
-      guestOrders.set(key, {
-        name: current?.name ?? order.customer_name_snapshot ?? "Pelanggan tamu",
-        email: current?.email ?? (email || null),
-        phone: current?.phone ?? phone,
-        createdAt,
-        lastAt: current?.lastAt && current.lastAt > order.created_at ? current.lastAt : order.created_at,
-        orderCount: (current?.orderCount ?? 0) + 1,
-        total: (current?.total ?? 0) + order.total_amount,
-      });
-    }
+  if (countsResult.error || adminsResult.error || registeredTotalsResult.error || guestTotalsResult.error) {
+    throw countsResult.error ?? adminsResult.error ?? registeredTotalsResult.error ?? guestTotalsResult.error;
   }
+  const counts = new Map((countsResult.data ?? []).map((row: { customer_id: string; order_count: number }) => [row.customer_id, row.order_count]));
+  const adminsByEmail = new Map((adminsResult.data ?? []).map((admin) => [admin.email.toLowerCase(), admin]));
+  const orderTotals = new Map<string, { total: number; lastAt: string | null }>(
+    (registeredTotalsResult.data ?? []).map((row: { customer_id: string; total_spent: number; last_order_at: string | null }) =>
+      [row.customer_id, { total: Number(row.total_spent) || 0, lastAt: row.last_order_at }]
+    )
+  );
   const registered = customerRows
     .filter((customer) => customer.auth_user_id && !isDeveloperEmail(customer.email))
     .map((customer) => {
@@ -225,19 +203,28 @@ export async function loadAdminCustomers(): Promise<AdminCustomer[]> {
         isPrimaryAdmin: admin?.is_primary_admin ?? false,
       };
     });
-  const guests = [...guestOrders.entries()].map(([key, guest]) => ({
-    id: `guest:${key}`,
+  const guests = (guestTotalsResult.data ?? []).map((guest: {
+    phone_key: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    created_at: string;
+    last_order_at: string;
+    order_count: number;
+    total_spent: number;
+  }) => ({
+    id: `guest:${guest.phone_key}`,
     customerRecordId: null,
     authUserId: null,
     guestPhone: guest.phone,
     accountType: "guest" as const,
-    name: guest.name,
+    name: guest.name ?? "Pelanggan tamu",
     email: guest.email,
     phone: guest.phone || "—",
-    createdAt: guest.createdAt,
-    orderCount: guest.orderCount,
-    totalSpent: guest.total,
-    lastOrderAt: guest.lastAt,
+    createdAt: guest.created_at,
+    orderCount: Number(guest.order_count) || 0,
+    totalSpent: Number(guest.total_spent) || 0,
+    lastOrderAt: guest.last_order_at,
     isAdmin: false,
     isPrimaryAdmin: false,
   }));

@@ -1,4 +1,4 @@
-import { isAllowedSiteImageUrl } from "@/lib/site-assets";
+import { isAllowedSiteImageUrl } from "./site-assets.ts";
 
 export type HeroSlide = {
   id: string;
@@ -72,16 +72,6 @@ export const defaultSiteContent: SiteContent = {
   aboutGallery: defaultGalleryImages,
 };
 
-function isHttpsImageUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 2048) return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
 function isSafeLink(value: string) {
   if (/\s|\\/.test(value)) return false;
   return /^#[A-Za-z0-9_-]+$/.test(value)
@@ -112,7 +102,7 @@ export function normalizeSiteContent(value: unknown): SiteContent {
     const slide = item as Record<string, unknown>;
     const title = text(slide.title, 120);
     const image = typeof slide.image === "string" ? slide.image.trim() : "";
-    if (!title || !isHttpsImageUrl(image)) return [];
+    if (!title || !isAllowedSiteImageUrl(image)) return [];
     const link = text(slide.buttonLink, 200);
     return [{
       id: uniqueId(slide.id, "slide", index, seen),
@@ -131,7 +121,7 @@ export function normalizeSiteContent(value: unknown): SiteContent {
     if (!item || typeof item !== "object") return [];
     const entry = item as Record<string, unknown>;
     const image = typeof entry.image === "string" ? entry.image.trim() : "";
-    if (!isHttpsImageUrl(image)) return [];
+    if (!isAllowedSiteImageUrl(image)) return [];
     return [{
       id: uniqueId(entry.id, "gallery", index, gallerySeen),
       image,
@@ -142,7 +132,7 @@ export function normalizeSiteContent(value: unknown): SiteContent {
   const storyImage = typeof raw.aboutStoryImage === "string" ? raw.aboutStoryImage.trim() : "";
   return {
     heroSlides: heroSlides.length ? heroSlides : defaultHeroSlides.map((slide) => ({ ...slide })),
-    aboutStoryImage: isHttpsImageUrl(storyImage) ? storyImage : defaultSiteContent.aboutStoryImage,
+    aboutStoryImage: isAllowedSiteImageUrl(storyImage) ? storyImage : defaultSiteContent.aboutStoryImage,
     aboutStoryAlt: text(raw.aboutStoryAlt, 160) || defaultSiteContent.aboutStoryAlt,
     aboutGallery: aboutGallery.length ? aboutGallery : defaultGalleryImages.map((entry) => ({ ...entry })),
   };

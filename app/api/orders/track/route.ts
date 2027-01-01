@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimits, getClientIp } from "@/lib/rate-limit";
+import { escapeIlikePattern, isValidOrderNumber, isValidTrackingNumber } from "@/lib/tracking";
 
-const ORDER_NUMBER_PATTERN = /^KB-\d{8}-[A-F0-9]{12}$/i;
-// Excludes % and _ so values cannot act as wildcards in the lookup below.
-const TRACKING_NUMBER_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,63}$/i;
 const ORDER_FIELDS =
   "order_number, status, payment_status, tracking_number, delivery_city, delivery_date, delivery_time, created_at, status_history:order_status_history(status, changed_at), items:order_items(quantity)";
 
@@ -16,8 +14,8 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const raw = (params.get("orderNumber") ?? params.get("q") ?? "").trim();
-  const isOrderNumber = ORDER_NUMBER_PATTERN.test(raw);
-  const isTrackingNumber = !isOrderNumber && TRACKING_NUMBER_PATTERN.test(raw);
+  const isOrderNumber = isValidOrderNumber(raw);
+  const isTrackingNumber = !isOrderNumber && isValidTrackingNumber(raw);
   if (!raw || raw.length > 100 || (!isOrderNumber && !isTrackingNumber)) {
     return NextResponse.json({ error: "Format nomor pesanan atau resi tidak valid." }, { status: 400 });
   }
@@ -25,19 +23,22 @@ export async function GET(request: Request) {
   const base = createSupabaseAdminClient()
     .from("orders")
     .select(ORDER_FIELDS);
-  const { data: order, error } = await (isOrderNumber
-    ? base.ilike("order_number", raw)
-    : base.ilike("tracking_number", raw)
+  const { data: rows, error } = await (isOrderNumber
+    ? base.ilike("order_number", escapeIlikePattern(raw))
+    : base.ilike("tracking_number", escapeIlikePattern(raw))
   )
-    .limit(1)
-    .maybeSingle();
+    .limit(2);
 
   if (error) {
     return NextResponse.json({ error: "Gagal melacak pesanan." }, { status: 503 });
   }
-  if (!order) {
+  if (!rows?.length) {
     return NextResponse.json({ error: "Nomor pesanan atau resi tidak ditemukan." }, { status: 404 });
   }
+  if (rows.length > 1) {
+    return NextResponse.json({ error: "Nomor resi digunakan oleh lebih dari satu pesanan." }, { status: 409 });
+  }
+  const order = rows[0];
 
   const history = [...(order.status_history ?? [])].sort(
     (left, right) => new Date(left.changed_at).getTime() - new Date(right.changed_at).getTime()

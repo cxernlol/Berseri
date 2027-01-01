@@ -19,13 +19,20 @@ export function HeroSlider({
 }: HeroSliderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loadedSlides, setLoadedSlides] = useState<Set<number>>(() => new Set());
+  const activeIndex = slides.length ? Math.min(currentIndex, slides.length - 1) : 0;
 
   const prevSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev === 0 ? slides.length - 1 : prev - 1));
+    setCurrentIndex((prev) => {
+      const safe = slides.length ? Math.min(prev, slides.length - 1) : 0;
+      return safe === 0 ? slides.length - 1 : safe - 1;
+    });
   }, [slides.length]);
 
   const nextSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev === slides.length - 1 ? 0 : prev + 1));
+    setCurrentIndex((prev) => {
+      const safe = slides.length ? Math.min(prev, slides.length - 1) : 0;
+      return safe === slides.length - 1 ? 0 : safe + 1;
+    });
   }, [slides.length]);
 
   // Auto-slide setiap 5 detik
@@ -44,7 +51,7 @@ export function HeroSlider({
     <section className="relative w-full min-h-[72svh] sm:min-h-dvh flex items-center justify-center overflow-hidden bg-neutral-900 select-none">
       {/* Background Slides */}
       {slides.map((slide, index) => {
-        const isActive = index === currentIndex;
+        const isActive = index === activeIndex;
         return (
           <div
             key={slide.id}
@@ -52,7 +59,7 @@ export function HeroSlider({
               isActive ? "opacity-100 z-10" : "opacity-0 pointer-events-none z-0"
             }`}
           >
-            {(isActive || loadedSlides.has(index) || (loadedSlides.has(0) && index === (currentIndex + 1) % slides.length)) && <Image
+            {(isActive || loadedSlides.has(index) || (loadedSlides.has(0) && index === (activeIndex + 1) % slides.length)) && <Image
               src={slide.image}
               alt={slide.alt}
               fill
@@ -72,7 +79,7 @@ export function HeroSlider({
       {/* Konten Hero di Tengah (Horizontal & Vertikal) */}
       <div className="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white flex flex-col items-center justify-center">
         {slides.map((slide, index) => {
-          if (index !== currentIndex) return null;
+          if (index !== activeIndex) return null;
           return (
             <div
               key={slide.id}
@@ -127,10 +134,10 @@ export function HeroSlider({
             key={index}
             onClick={() => setCurrentIndex(index)}
             aria-label={`Ke slide ${index + 1}`}
-            aria-current={index === currentIndex ? "true" : undefined}
+            aria-current={index === activeIndex ? "true" : undefined}
             className="ui-tap grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <span aria-hidden="true" className={`h-1.5 rounded-full ${index === currentIndex ? "w-8 bg-white" : "w-2 bg-white/40"}`} />
+            <span aria-hidden="true" className={`h-1.5 rounded-full ${index === activeIndex ? "w-8 bg-white" : "w-2 bg-white/40"}`} />
           </button>
         ))}
       </div>

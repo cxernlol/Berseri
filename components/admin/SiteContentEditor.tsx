@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Rea
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
-import { saveSiteContent } from "@/app/admin/actions";
+import { discardStagedSiteAsset, registerStagedSiteAsset, saveSiteContent } from "@/app/admin/actions";
 import { useToast } from "@/components/ui/Toast";
 import { MotionButton } from "@/components/ui/MotionButton";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -48,6 +48,12 @@ function removeStoredAssets(paths: string[]) {
   } catch {
     // Storage cleanup is best-effort; unsaved uploads never affect storefront content.
   }
+}
+
+function cleanupStagedAssets(paths: string[]) {
+  if (!paths.length) return;
+  removeStoredAssets(paths);
+  void Promise.all(paths.map((path) => discardStagedSiteAsset(path))).catch(() => {});
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -123,20 +129,20 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
   useEffect(() => () => {
     const paths = [...stagedRef.current.values()];
     stagedRef.current.clear();
-    removeStoredAssets(paths);
+    cleanupStagedAssets(paths);
   }, []);
 
   function discardStaged(key: string) {
     const path = stagedRef.current.get(key);
     if (!path) return;
     stagedRef.current.delete(key);
-    removeStoredAssets([path]);
+    cleanupStagedAssets([path]);
   }
 
   function discardAllStaged() {
     const paths = [...stagedRef.current.values()];
     stagedRef.current.clear();
-    removeStoredAssets(paths);
+    cleanupStagedAssets(paths);
   }
 
   function updateHero(id: string, patch: Partial<HeroSlide>) {
@@ -230,10 +236,16 @@ export function SiteContentEditor({ content }: { content: SiteContent }) {
         return;
       }
 
+      const registered = await registerStagedSiteAsset(path);
+      if (!registered.success) {
+        await supabase.storage.from(siteAssetBucket).remove([path]);
+        showToast(registered.message, "error");
+        return;
+      }
       const { data: { publicUrl } } = supabase.storage.from(siteAssetBucket).getPublicUrl(path);
       const previous = stagedRef.current.get(slotKey);
       stagedRef.current.set(slotKey, path);
-      if (previous) removeStoredAssets([previous]);
+      if (previous) cleanupStagedAssets([previous]);
       apply(publicUrl);
       setFormError("");
       showToast("Foto diunggah. Simpan perubahan untuk menerapkan.", "success");
