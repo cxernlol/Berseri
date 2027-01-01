@@ -1,5 +1,6 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "crypto";
+import { createHash } from "crypto";
+import { safeEqualSecret } from "@/lib/secure-compare";
 
 export const MIDTRANS_PAYMENT_EXPIRY_MINUTES = 120;
 
@@ -57,9 +58,7 @@ export function verifyMidtransSignature(
   const expected = createHash("sha512")
     .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
     .digest("hex");
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(signatureKey.toLowerCase(), "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  return safeEqualSecret(signatureKey.toLowerCase(), expected);
 }
 
 export function isMidtransPaid(transactionStatus?: string, fraudStatus?: string) {
