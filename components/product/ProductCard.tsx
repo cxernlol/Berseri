@@ -145,7 +145,7 @@ export function ProductCard({ product, imageSizes = "(max-width: 640px) 44vw, (m
               <div className="min-w-0">
                 {soldOut ? <span className="mb-1 block text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-rose-600">Habis</span> : null}
                 {lowStock ? <span className="mb-1 block text-[9px] sm:text-[10px] font-semibold text-amber-700">Stok tersisa {product.stockQuantity}</span> : null}
-                <div className="text-[13px] leading-tight sm:text-lg font-bold text-plum-800 break-words">
+                <div className="text-[13px] leading-tight sm:text-lg font-bold text-plum-800 wrap-break-word">
                   {formatRupiah(product.harga)}
                 </div>
                 {product.hargaAsli && (

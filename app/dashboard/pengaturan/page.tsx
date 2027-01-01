@@ -30,7 +30,7 @@ export default async function AccountSettingsPage() {
         <div className="flex items-center gap-4 text-left sm:flex-col sm:gap-0 sm:text-center">
           <ProfileAvatarEditor username={username} avatarPath={avatarPath} fallbackUrl={fallbackAvatarUrl} />
           <div className="min-w-0 flex-1 sm:mt-4 sm:w-full sm:flex-none">
-            <h2 id="profile-heading" className="break-words text-base font-bold text-plum-900 sm:text-lg">@{username}</h2>
+            <h2 id="profile-heading" className="wrap-break-word text-base font-bold text-plum-900 sm:text-lg">@{username}</h2>
             <p className="mt-1 break-all text-xs text-plum-800/55">{user.email ?? "Email tidak tersedia"}</p>
             <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-plum-800/70 sm:mt-3 sm:text-xs">
               {user.email_confirmed_at ? <BadgeCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-600" /> : null}

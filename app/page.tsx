@@ -121,7 +121,7 @@ async function HomeCatalog() {
         </div>
 
         {/* Kategori Momen Pilihan */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-4 sm:mb-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-4 sm:mb-8 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden">
           <Link
             href="/katalog"
             className="shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-plum-900 text-white shadow-xs"
@@ -147,10 +147,10 @@ async function HomeCatalog() {
       <div
         role="region"
         aria-label="Daftar produk pilihan"
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-4"
+        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-4 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-4"
       >
         {products.map((product) => (
-          <div key={product.id} className="w-[72vw] max-w-[280px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+          <div key={product.id} className="w-[72vw] max-w-70 shrink-0 snap-start sm:w-auto sm:max-w-none">
             <ProductCard product={product} imageSizes="(max-width: 640px) 72vw, (max-width: 1024px) 50vw, 25vw" />
           </div>
         ))}

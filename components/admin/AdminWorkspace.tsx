@@ -844,10 +844,10 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <p className="text-xs text-plum-800/75">Performa dan aktivitas terbaru dari Supabase.</p>
           <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1.5 text-[10px] font-bold text-emerald-800">Data tersinkron</span>
         </div>
-        <div role="region" aria-label="Metrik utama toko" className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
-          <div className="w-[64vw] max-w-[230px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Total pesanan" value={overview.orderCount} note={`${overview.pendingOrderCount} menunggu konfirmasi`} icon={ClipboardList} /></div>
-          <div className="w-[64vw] max-w-[230px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Produk aktif" value={overview.activeProductCount} note="Tersedia di katalog" icon={Package} /></div>
-          <div className="w-[64vw] max-w-[230px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan" value={overview.customerCount} note="Terdaftar dari pesanan" icon={UsersRound} /></div>
+        <div role="region" aria-label="Metrik utama toko" className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="w-[64vw] max-w-57.5 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Total pesanan" value={overview.orderCount} note={`${overview.pendingOrderCount} menunggu konfirmasi`} icon={ClipboardList} /></div>
+          <div className="w-[64vw] max-w-57.5 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Produk aktif" value={overview.activeProductCount} note="Tersedia di katalog" icon={Package} /></div>
+          <div className="w-[64vw] max-w-57.5 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan" value={overview.customerCount} note="Terdaftar dari pesanan" icon={UsersRound} /></div>
         </div>
       </section>
 
@@ -856,12 +856,12 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
           <div><h2 id="crm-summary-title" className="font-bold">CRM pelanggan</h2><p className="mt-1 text-xs text-plum-800/75">Aktivitas pelanggan 30 hari terakhir dan pelanggan berulang.</p></div>
           <Link href="/admin/pelanggan" className="shrink-0 text-xs font-bold text-plum-600 hover:text-plum-800">Kelola pelanggan</Link>
         </div>
-        <div role="region" aria-label="Metrik pelanggan" className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
-          <div className="w-[58vw] max-w-[220px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan aktif" value={overview.activeCustomerCount} note="Pesanan 30 hari terakhir" icon={UsersRound} /></div>
-          <div className="w-[58vw] max-w-[220px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan berulang" value={overview.repeatCustomerCount} note="Lebih dari 1 pesanan" icon={TrendingUp} /></div>
-          <div className="w-[58vw] max-w-[220px] shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan baru" value={overview.newCustomerCount} note="Terdaftar 30 hari terakhir" icon={Plus} /></div>
+        <div role="region" aria-label="Metrik pelanggan" className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="w-[58vw] max-w-55 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan aktif" value={overview.activeCustomerCount} note="Pesanan 30 hari terakhir" icon={UsersRound} /></div>
+          <div className="w-[58vw] max-w-55 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan berulang" value={overview.repeatCustomerCount} note="Lebih dari 1 pesanan" icon={TrendingUp} /></div>
+          <div className="w-[58vw] max-w-55 shrink-0 snap-start sm:w-auto sm:max-w-none"><Metric title="Pelanggan baru" value={overview.newCustomerCount} note="Terdaftar 30 hari terakhir" icon={Plus} /></div>
         </div>
-        {overview.recentCustomers.length ? <div className="mt-5 border-t border-plum-100 pt-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-wide text-plum-800/60">Pelanggan terbaru</p><ul className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5">{overview.recentCustomers.map((customer) => <li key={`${customer.email ?? customer.phone}-${customer.createdAt}`} className="w-[58vw] max-w-[220px] shrink-0 snap-start rounded-xl bg-pastel-bg px-3 py-3 sm:w-auto sm:max-w-none"><p className="truncate text-xs font-bold">{customer.name}</p><p className="mt-1 truncate text-[10px] text-plum-700/75">{customer.email ?? customer.phone}</p><p className="mt-1 text-[10px] text-plum-800/60">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</p></li>)}</ul></div> : null}
+        {overview.recentCustomers.length ? <div className="mt-5 border-t border-plum-100 pt-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-wide text-plum-800/60">Pelanggan terbaru</p><ul className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5">{overview.recentCustomers.map((customer) => <li key={`${customer.email ?? customer.phone}-${customer.createdAt}`} className="w-[58vw] max-w-55 shrink-0 snap-start rounded-xl bg-pastel-bg px-3 py-3 sm:w-auto sm:max-w-none"><p className="truncate text-xs font-bold">{customer.name}</p><p className="mt-1 truncate text-[10px] text-plum-700/75">{customer.email ?? customer.phone}</p><p className="mt-1 text-[10px] text-plum-800/60">{new Date(customer.createdAt).toLocaleDateString(dateLocale)}</p></li>)}</ul></div> : null}
       </section>
 
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
@@ -1028,19 +1028,19 @@ export function AdminWorkspace({ view, products = [], orders = [], customers = [
             </label>
           </div>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter pelanggan berdasarkan role">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter pelanggan berdasarkan role">
               {(["all", "admins", "users"] as const).map((filter) => {
                 const label = filter === "all" ? "Semua" : filter === "admins" ? "Admin" : "Pengguna biasa";
                 return <button key={filter} type="button" aria-pressed={customerFilter === filter} onClick={() => { setCustomerFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${customerFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
               })}
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter akun pelanggan">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter akun pelanggan">
               {(["all", "registered", "guest"] as const).map((filter) => {
                 const label = filter === "all" ? "Semua akun" : filter === "registered" ? "Akun terdaftar" : "Tanpa akun";
                 return <button key={filter} type="button" aria-pressed={accountFilter === filter} onClick={() => { setAccountFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${accountFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
               })}
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter riwayat pesanan pelanggan">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter riwayat pesanan pelanggan">
               {(["all", "with", "without"] as const).map((filter) => {
                 const label = filter === "all" ? "Semua pesanan" : filter === "with" ? "Punya pesanan" : "Belum pesanan";
                 return <button key={filter} type="button" aria-pressed={orderFilter === filter} onClick={() => { setOrderFilter(filter); setCustomerPage(1); }} className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:min-h-10 ${orderFilter === filter ? "border-plum-700 bg-plum-700 text-white" : "border-plum-200 bg-white text-plum-800 hover:bg-plum-50"}`}>{label}</button>;
