@@ -1,6 +1,0 @@
-{
-  "crons": [
-    { "path": "/api/cron/invoice-emails", "schedule": "0 2 * * *" },
-    { "path": "/api/cron/payment-reconciliation", "schedule": "15 2 * * *" }
-  ]
-}
