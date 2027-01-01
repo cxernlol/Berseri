@@ -200,15 +200,17 @@ export function Navbar({ transparent }: NavbarProps) {
                   {isAdmin ? <Link href="/admin" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
                     <LayoutDashboard className="h-4 w-4 text-plum-600" aria-hidden="true" />Dashboard admin
                   </Link> : null}
-                  <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
-                    <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Pengaturan akun
-                  </Link>
-                  <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
-                    <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
-                  </Link>
-                  <Link href="/lacak" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
-                    <Truck className="h-4 w-4 text-plum-600" aria-hidden="true" />Lacak Pesanan
-                  </Link>
+                  {!isAdmin ? <>
+                    <Link href="/dashboard/pengaturan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                      <User className="h-4 w-4 text-plum-600" aria-hidden="true" />Pengaturan akun
+                    </Link>
+                    <Link href="/dashboard/pesanan" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                      <ClipboardList className="h-4 w-4 text-plum-600" aria-hidden="true" />Riwayat Pesanan
+                    </Link>
+                    <Link href="/lacak" role="menuitem" onClick={() => setAccountMenuOpen(false)} className="flex items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-sm font-medium transition-colors hover:bg-pastel-bg">
+                      <Truck className="h-4 w-4 text-plum-600" aria-hidden="true" />Lacak Pesanan
+                    </Link>
+                  </> : null}
                   <div className="my-1 border-t border-plum-100" />
                   <button type="button" role="menuitem" disabled={signingOut} onClick={signOut} className="flex w-full cursor-pointer items-center min-h-11 gap-3 ui-popover-item px-3 py-2.5 text-left text-sm font-medium text-red-700 transition-all hover:bg-red-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
                     {signingOut ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogOut className="h-4 w-4" aria-hidden="true" />}
